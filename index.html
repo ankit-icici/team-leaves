@@ -318,7 +318,7 @@ let dragging = false;
 const FORMER_CAP = 200;
 /* Bump this together with CACHE in sw.js on every upload — it is the only way
    to tell from a phone which version is actually running. */
-const APP_VERSION = "v36";
+const APP_VERSION = "v37";
 const COLORS = ["#E3530F","#94292E","#B45309","#0F766E","#9A3412","#1D4ED8",
                 "#166534","#BE185D","#6D28D9","#193D6C","#7C2D12","#0E7490"];
 /* Colours saved on people before the move to ICICI Bank colours (v23). Mapped
@@ -2228,6 +2228,13 @@ function accountSheetHTML(){
    everyone since v28 (Ankit, November 10, 2026). */
 const ALERTS_FOR_ALL = true;
 const MESSAGING_SDK = "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+/* The project's own web push key (public half; the private half stays in Firebase:
+   console → Project settings → Cloud Messaging → Web Push certificates, made
+   November 30, 2026). Until then the app used Firebase's default key, which
+   Firebase warns some push services (Chrome's) don't accept: every Android phone
+   kept losing its alert address within days. A phone on an older key moves to
+   this one by renewing its address once (see doSyncDevice). */
+const VAPID_KEY = "BNqEf3lbkyb0Ew9buC3WXcE2JJNVuLhjWdl6K6wOqakRZlAKm8uWDfkufw-ZMzx7OcQO2rojF1OTg5XdVhpEePo";
 const ALERT_DEFAULTS = { morning:true, week:true, leads:true };
 
 /* Alerts are for team leads only (Ankit, November 10, 2026): the menu shows
@@ -2270,14 +2277,38 @@ function teamsILead(){
   return out.map(x => x.name);
 }
 
+/* Is this phone's push registration on the project's own key? Read from the
+   registration itself where the browser says (it outlives anything the app saved);
+   with no registration yet, a new one will be made with the project's key. */
+function keyBytes(k){
+  const b = atob(k.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.length + 3) % 4));
+  return Uint8Array.from(b, c => c.charCodeAt(0));
+}
+async function onProjectKey(reg){
+  const sub = await reg.pushManager.getSubscription();
+  if(!sub) return true;
+  const k = sub.options && sub.options.applicationServerKey;
+  if(k && k.byteLength){
+    const a = new Uint8Array(k), b = keyBytes(VAPID_KEY);
+    const same = a.length === b.length && a.every((x, i) => x === b[i]);
+    lsSet("pushKey", same ? VAPID_KEY : "");   // on the old key: make sure it moves
+    return same;
+  }
+  return lsGet("pushKey") === VAPID_KEY;   // browser doesn't say: go by what the app saved
+}
 async function pushToken(){
   const m = await import(MESSAGING_SDK);
   if(!(await m.isSupported())) throw new Error("unsupported");
   const reg = await navigator.serviceWorker.ready;
-  try { return await m.getToken(m.getMessaging(), { serviceWorkerRegistration: reg }); }
+  // ask with the key this phone's push registration was really made with: the
+  // project's own once it has renewed, Firebase's default before that (an iPhone keeps
+  // it until a tap renews). A wrong key here would replace a good address with a broken one.
+  const opts = { serviceWorkerRegistration: reg };
+  if(await onProjectKey(reg)) opts.vapidKey = VAPID_KEY;
+  try { return await m.getToken(m.getMessaging(), opts); }
   catch(e){   // iPhone's first request often fails once; a second one goes through
     await new Promise(r => setTimeout(r, 1500));
-    return m.getToken(m.getMessaging(), { serviceWorkerRegistration: reg });
+    return m.getToken(m.getMessaging(), opts);
   }
 }
 
@@ -2301,13 +2332,13 @@ async function freshPushToken(){
   if(sub && !(await sub.unsubscribe())) throw new Error("couldn't release the old alert address");
   for(let i = 0; i < 3; i++){
     try {
-      const t = await m.getToken(msg, { serviceWorkerRegistration: reg });
+      const t = await m.getToken(msg, { serviceWorkerRegistration: reg, vapidKey: VAPID_KEY });
       // Google may hand back the same address string, re-activated for the phone's new
       // push registration (Ankit's Pixel, November 18, 2026: a refused address worked
       // again after this). A new registration counts as renewed even then.
       const now = await reg.pushManager.getSubscription();
       const newEnd = (now && now.endpoint) || "";
-      if(t && (t !== before || (newEnd && newEnd !== oldEnd))) return t;
+      if(t && (t !== before || (newEnd && newEnd !== oldEnd))){ lsSet("pushKey", VAPID_KEY); return t; }
     } catch(e){}
     await new Promise(r => setTimeout(r, 1500 * (i + 1)));
   }
@@ -2331,6 +2362,11 @@ function syncDevice(force, renew){
 }
 async function doSyncDevice(force, renew){
   if(!CONFIGURED || !db || alertsState() !== "on") return false;
+  // still on the old key: only a fresh push registration can carry the new one
+  // (asking for an address with the new key on the old registration gives a broken one)
+  // (iPhones allow a new registration only after a tap: they move on their next tapped renewal)
+  // (never offline: it would drop a working registration and fail to make the new one)
+  if(lsGet("pushKey") !== VAPID_KEY && !isIOS() && navigator.onLine) renew = true;
   try {
     const token = renew ? await freshPushToken() : await pushToken();
     const subs = myTargets().targets.map(t => ({ tid:t.tid, mid:t.mid }));
@@ -2345,7 +2381,7 @@ async function doSyncDevice(force, renew){
     lsSet("deviceSent", sig); lsSet("deviceToken", token);
     // alerts sent before this renewal don't count against it, even if the address
     // string came back the same
-    if(renew){ alertsStopped = false; noteRenewal(); lsSet("missingFirst", ""); lsSet("healFailAt", ""); render(); }
+    if(renew){ lsSet("pushKey", VAPID_KEY); alertsStopped = false; noteRenewal(); lsSet("missingFirst", ""); lsSet("healFailAt", ""); render(); }
     return true;
   } catch(e){ return false; }
 }

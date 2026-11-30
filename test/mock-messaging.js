@@ -4,7 +4,8 @@
 // and deleteToken fails for an address Google has already dropped.
 export const isSupported = async () => true;
 export const getMessaging = () => ({});
-export const getToken = async () => {
+export const getToken = async (msg, opts) => {
+  localStorage.setItem("mock:lastKey", (opts && opts.vapidKey) || "default");
   let t = localStorage.getItem("mock:token");
   // mock:sameToken=1: Google hands back the same address string after a new registration
   if (!t || (localStorage.getItem("mock:unsub") === "1" && localStorage.getItem("mock:sameToken") !== "1")) {

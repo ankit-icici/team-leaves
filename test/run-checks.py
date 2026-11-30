@@ -52,5 +52,19 @@ written -= {"merge", "tid", "mid"}
 missing = sorted(written - allowed)
 print(("ok " if not missing else "FAIL ") + "phone alert record: every field written is allowed by the rules"
       + ("" if not missing else " — missing: " + ", ".join(missing)) + " (" + ", ".join(sorted(written)) + ")")
+# The project's own web push key (v37): Firebase's default key is refused by Chrome's
+# push service in time, so every phone kept losing its address. A new address must
+# always be made with the project's key, and phones on the old key must move to it.
+vk = re.search(r'const VAPID_KEY = "([A-Za-z0-9_-]+)";', s)
+fresh = s.split("async function freshPushToken", 1)[1].split("\n}\n", 1)[0] if "async function freshPushToken" in s else ""
+sync = s.split("async function doSyncDevice", 1)[1].split("\n}\n", 1)[0] if "async function doSyncDevice" in s else ""
+vchecks = [
+  (bool(vk) and len(vk.group(1)) == 87 and vk.group(1).startswith("B"), "the project's own web push key is set (87-character public key)"),
+  ("vapidKey: VAPID_KEY" in fresh, "a new alert address is always made with the project's own key"),
+  ('lsGet("pushKey") !== VAPID_KEY' in sync and "renew = true" in sync and "navigator.onLine" in sync, "a phone on the old key renews to the new one (only when online)"),
+  ('lsSet("pushKey", VAPID_KEY)' in fresh, "a new registration records the new key straight away"),
+]
+for c, m in vchecks: print(("ok " if c else "FAIL ") + m)
+missing = missing or [m for c, m in vchecks if not c]
 bad = r.returncode or w.returncode or a.returncode or "FAIL" in (r.stdout + w.stdout + a.stdout) or bool(missing)
 sys.exit(1 if bad else 0)

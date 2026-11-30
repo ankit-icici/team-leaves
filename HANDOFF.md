@@ -2,7 +2,7 @@
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
 first, then this file, then `DECISIONS.md`. Last brought up to date: November 18, 2026,
-for app version **v36**.
+for app version **v37**.
 
 ---
 
@@ -139,7 +139,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v36)
+## 6. What the app does today (v37)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -415,6 +415,18 @@ switches the session to "Ask permissions" and approves each command.
    `gotAt` later than `sentAt` = delivered; then check the phone's notification
    settings before suspecting the alert system. Ankit confirmed the same day: his
    Pixel's Notification history listed the alerts (received, shown silently).
+   **Result of the week (checked November 30):** all three phones with alerts on
+   (Ankit's, another lead's, a third lead's, all Android) had their address refused
+   by Google: Ankit's on November 20 (a day after it worked), the second on
+   November 21 (repaired when opened on November 22, delivering since), the third
+   at its very first alert, 14 hours after it was set up. Cause found: the app asked
+   for addresses with Firebase's default web push key; Firebase's own docs say
+   Chrome's push service may require the project's own key. v37 uses the project's
+   key (Firebase console → Project settings → Cloud Messaging → Web Push
+   certificates, made November 30, 2026). Watch every phone's record for a few days
+   after it has moved (`tl:pushKey` on the phone; a fresh `updatedAt` and no `dead`
+   on the record). If addresses still die after that, the remaining fix is a Play
+   Store app (Ankit's decision, November 18).
 1. Alerts are on for everyone (`ALERTS_FOR_ALL = true`, v28, November 10, 2026). Each
    person turns them on in the app; Claude gave Ankit a WhatsApp note for the team. To hide the
    screen again (e.g. for a new trial), set it back to `false`: only phones that opened
@@ -449,6 +461,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Nov 30, 2026 | v37 | The project's own web push key (made in the Firebase console) instead of Firebase's default: every Android phone lost its alert address within days on the default key, which Firebase warns Chrome's push service may refuse. Android phones move to the new key by themselves on their next open; iPhones on their next tapped renewal. Release checks for the key |
 | Nov 18, 2026 | v36 | A renewal that gets the same address string back (re-activated by Google) counts as done; no repeat renewal for an alert sent before it |
 | Nov 18, 2026 | v35 | Morning and Monday alerts also on clear days ("Everyone's in today" / "Nobody's on leave"); Alerts screen wording to match |
 | Nov 18, 2026 | v34 | Alerts repair themselves when Google drops a phone's address (sender notes accepted alerts; the phone compares with what arrived and renews by itself; iPhone keeps the one-tap card); "Your phone turned alerts off" card; leads can delete a team (hidden for everyone, restorable); release check that every alert-record field is allowed by the rules. Independent review's fixes in |

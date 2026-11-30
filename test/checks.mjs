@@ -176,3 +176,14 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
 { meId="me1"; tid="tA"; teamDoc={name:"Alpha",leadId:"me1",members:[{id:"me1",name:"Me"},{id:"m2",name:"Bo"}]};
   ok(/data-act="tm-delete"/.test(manageSheetHTML()),"the lead sees Delete this team");
   teamDoc.leadId="m2"; ok(!/data-act="tm-delete"/.test(manageSheetHTML()),"a member doesn't"); }
+
+// v37 review: the key used for an address follows the phone's real push registration
+{ const kb=keyBytes(VAPID_KEY);
+  ok(kb.length===65 && kb[0]===4,"the project's web push key decodes to a 65-byte public key");
+  const reg=k=>({pushManager:{getSubscription:async()=>k===undefined?null:{options:{applicationServerKey:k}}}});
+  localStorage.setItem("tl:pushKey","");
+  ok(await onProjectKey(reg(undefined)),"no registration yet: a new one is made with the project's key");
+  ok(await onProjectKey(reg(kb.buffer)) && localStorage.getItem("tl:pushKey")===VAPID_KEY,"registration on the project's key is recognised (and noted), even if the app's own note was lost");
+  const other=new Uint8Array(65); other[0]=4;
+  localStorage.setItem("tl:pushKey",VAPID_KEY);
+  ok(!(await onProjectKey(reg(other.buffer))) && !localStorage.getItem("tl:pushKey"),"registration on the old default key: the old key keeps being used, and a wrong note is cleared so the phone still moves"); }
