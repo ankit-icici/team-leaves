@@ -318,7 +318,7 @@ let dragging = false;
 const FORMER_CAP = 200;
 /* Bump this together with CACHE in sw.js on every upload — it is the only way
    to tell from a phone which version is actually running. */
-const APP_VERSION = "v37";
+const APP_VERSION = "v38";
 const COLORS = ["#E3530F","#94292E","#B45309","#0F766E","#9A3412","#1D4ED8",
                 "#166534","#BE185D","#6D28D9","#193D6C","#7C2D12","#0E7490"];
 /* Colours saved on people before the move to ICICI Bank colours (v23). Mapped
@@ -1978,6 +1978,28 @@ function daySheetHTML(k){
 
 /* Matches against everyone on any roster in the app. Picking one of these adds
    THAT person — same member id — rather than a new someone with the same name. */
+/* Someone already on another team with exactly this name (and not on this one). */
+function sameNameElsewhere(name){
+  const n = String(name||"").trim().replace(/\s+/g," ").toLowerCase();
+  if(!n) return null;
+  const here = new Set(roster().map(m => m.id));
+  return knownPeople().find(p => !here.has(p.id) && String(p.name).trim().replace(/\s+/g," ").toLowerCase() === n) || null;
+}
+/* Add a person who is already on another team: the same member, so their upcoming
+   leaves come across and their phone picks up this team on its own. */
+async function addKnownPerson(pid, pname){
+  const added = await addMember(pname, { id:pid });
+  if(!added) return null;
+  const i = document.getElementById("amName");
+  if(i) i.value = "";
+  const box = document.getElementById("amSug"); if(box) box.innerHTML = "";
+  const first = String(pname).split(" ")[0];
+  toast(added.copied
+    ? esc(first)+" added \u00B7 "+added.copied+" upcoming "+(added.copied===1?"leave":"leaves")+" came across"
+    : esc(first)+" added");
+  refreshSheet(); render();
+  return added;
+}
 function suggestHTML(q){
   q = String(q||"").trim().toLowerCase();
   if(q.length < 2) return "";
@@ -1994,19 +2016,28 @@ function suggestHTML(q){
       across, and their phone picks up the new team on its own.</p></div>`;
 }
 
+/* A team with nobody on it but the lead: people can only pick their own name from
+   the list, so names come first and sharing the link waits (Ankit, November 30, 2026). */
+function teamHasNoOneYet(){ return roster().filter(m => m.id !== (teamDoc && teamDoc.leadId)).length === 0; }
+
 function manageSheetHTML(){
-  const lead = iAmLead();
-  let h = `<h3>${esc(teamDoc.name)}</h3>
+  const lead = iAmLead(), first = lead && teamHasNoOneYet();
+  let h = first
+    ? `<h3>Add your team</h3>
+       <div class="sub">Type each person's name. Share the link once they're on the list: everyone picks their own name when they open it.</div>`
+    : `<h3>${esc(teamDoc.name)}</h3>
     <div class="sub">${roster().length} ${roster().length===1?"person":"people"} · lead is ${esc(leadName())}</div>`;
 
-  if(lead){
-    h += `<div class="fld"><label>Team name</label>
-      <input id="tmRename" value="${esc(teamDoc.name)}" autocomplete="off"></div>
-      <div class="act" style="margin-bottom:18px"><button class="btn flat" data-act="tm-rename">Save name</button></div>`;
-    h += `<div class="fld"><label>Add someone</label>
+  const addHTML = `<div class="fld"><label>Add someone</label>
       <input id="amName" placeholder="Their full name" autocomplete="off"></div>
       <div id="amSug"></div>
       <div class="act" style="margin-bottom:14px"><button class="btn primary" data-act="am-add">Add to ${esc(teamDoc.name)}</button></div>`;
+  // adding people first (the lead's most frequent job here), the team's name after
+  if(lead){
+    h += addHTML;
+    h += `<div class="fld"><label>Team name</label>
+      <input id="tmRename" value="${esc(teamDoc.name)}" autocomplete="off"></div>
+      <div class="act" style="margin-bottom:18px"><button class="btn flat" data-act="tm-rename">Save name</button></div>`;
   }
 
   h += `<ul class="mlist">`;
@@ -2043,7 +2074,7 @@ function manageSheetHTML(){
   if(!lead) h += `<p style="font-size:12.5px;color:var(--ink-3);margin:12px 0 0">Only ${esc(leadName().split(" ")[0])} can add or remove people.</p>`;
   h += `<div class="act" style="margin-top:16px">
     <button class="btn ghost" data-act="excel">Download Excel</button>
-    <button class="btn flat" data-act="share">Share the app</button>
+    ${lead && teamHasNoOneYet() ? "" : `<button class="btn flat" data-act="share">Share the app</button>`}
     <button class="btn flat" data-act="export">Download a backup</button>`;
   h += `<button class="btn flat" data-act="restore">Restore from a backup file</button>`;
   if(lead) h += `<button class="btn danger" data-act="tm-delete">Delete this team</button>`;
@@ -2052,6 +2083,11 @@ function manageSheetHTML(){
 }
 
 function shareSheetHTML(){
+  if(teamDoc && iAmLead() && teamHasNoOneYet())
+    return `<h3>Add your team's names first</h3>
+      <div class="sub">People can only pick their own name from ${esc(teamDoc.name)}'s list, so add everyone before sharing the link.</div>
+      <div class="act"><button class="btn primary" data-act="manage">Add names</button>
+        <button class="btn flat" data-act="close">Close</button></div>`;
   const link = appLink();
   const msg = `Team leave tracker:\n${link}\n\nTap the link, then install it — Android: \u22EE menu \u2192 Install app. iPhone: open in Safari \u2192 Share \u2192 Add to Home Screen.\n\nOpen it from the new icon, pick your team, then tap your own name. After that just tap dates to mark your leaves.`;
   return `<h3>Share the app</h3>
@@ -2668,6 +2704,7 @@ function confirmSheetHTML(){
     ${c.body ? `<p style="font-size:14px;color:var(--ink-2);margin:6px 0 18px;line-height:1.55">${esc(c.body)}</p>` : ""}
     <div class="act">
       <button class="btn ${c.danger ? "danger" : "primary"}" data-act="cf-ok">${esc(c.ok || "Confirm")}</button>
+      ${c.alt ? `<button class="btn ghost" data-act="cf-alt">${esc(c.alt)}</button>` : ""}
       <button class="btn flat" data-act="back">Cancel</button></div>`;
 }
 
@@ -2742,7 +2779,8 @@ document.addEventListener("click", async e => {
   if(act === "nt-create"){
     const n = document.getElementById("ntName"), mm = document.getElementById("ntMe");
     const id = await createTeam(n ? n.value : "", mm ? mm.value : "");
-    if(id) navReplace({ screen:"sheet", s:{ type:"share" } });   // the form is done with
+    // the form is done with: names first, sharing once someone is on the list
+    if(id){ navReplace({ screen:"sheet", s:{ type:"manage" } }); setTimeout(() => { const i = document.getElementById("amName"); if(i) i.focus(); }, 350); }
     return;
   }
   if(act === "tm-delete"){
@@ -2776,30 +2814,33 @@ document.addEventListener("click", async e => {
   }
   if(act === "am-add"){
     const i = document.getElementById("amName");
-    const added = await addMember(i ? i.value : "");
+    const typed = i ? i.value : "";
+    // the same name already on another team: one person, or two who share a name?
+    const norm = x => String(x||"").trim().replace(/\s+/g," ").toLowerCase();
+    const twin = roster().some(m => norm(m.name) === norm(typed)) ? null : sameNameElsewhere(typed);
+    if(twin){
+      const teams = twin.teams.length > 1 ? twin.teams.slice(0, -1).join(", ")+" and "+twin.teams[twin.teams.length-1] : twin.teams[0];
+      const choice = await askConfirm({ title: twin.name+" is already on "+teams,
+        body: "Add the same person (their upcoming leaves come across, and their phone picks up "+teamDoc.name+" on its own), or someone new who has the same name?",
+        ok: "Add the same person", alt: "Someone new" });
+      if(!choice){             // Cancel already stepped back to this screen: keep what was typed
+        setTimeout(() => { const j = document.getElementById("amName"); if(j && !j.value) j.value = typed; }, 120);
+        return;
+      }
+      navBack();
+      if(choice === true){ await addKnownPerson(twin.id, twin.name); return; }
+    }
+    const added = await addMember(typed);
     if(added){
-      if(i){ i.value = ""; i.focus(); }
+      const j = document.getElementById("amName");
+      if(j){ j.value = ""; j.focus(); }
       const box = document.getElementById("amSug"); if(box) box.innerHTML = "";
       toast(added.restored ? "Added back \u2014 with the leaves they had marked" : "Added");
       refreshSheet(); render();
     }
     return;
   }
-  if(act === "am-pick"){
-    const pid = el.getAttribute("data-id"), pname = el.getAttribute("data-name");
-    const added = await addMember(pname, { id:pid });
-    if(added){
-      const i = document.getElementById("amName");
-      if(i) i.value = "";
-      const box = document.getElementById("amSug"); if(box) box.innerHTML = "";
-      const first = String(pname).split(" ")[0];
-      toast(added.copied
-        ? esc(first)+" added \u00B7 "+added.copied+" upcoming "+(added.copied===1?"leave":"leaves")+" came across"
-        : esc(first)+" added");
-      refreshSheet(); render();
-    }
-    return;
-  }
+  if(act === "am-pick"){ await addKnownPerson(el.getAttribute("data-id"), el.getAttribute("data-name")); return; }
   if(act === "setme"){
     claimMeId(tid, el.getAttribute("data-id"));
     scheduleDeviceSync();
@@ -2957,6 +2998,10 @@ document.addEventListener("click", async e => {
   if(act === "al-card-x"){ lsSet("alertCardClosed", "1"); render(); return; }
   if(act === "cf-ok"){
     if(confirmAsk && confirmAsk.resolve){ const r = confirmAsk.resolve; confirmAsk.resolve = null; r(true); }
+    return;
+  }
+  if(act === "cf-alt"){
+    if(confirmAsk && confirmAsk.resolve){ const r = confirmAsk.resolve; confirmAsk.resolve = null; r("alt"); }
     return;
   }
   if(act === "close"){ closeSheet(); return; }

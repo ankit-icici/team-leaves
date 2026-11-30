@@ -2,7 +2,7 @@
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
 first, then this file, then `DECISIONS.md`. Last brought up to date: November 18, 2026,
-for app version **v37**.
+for app version **v38**.
 
 ---
 
@@ -139,7 +139,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v37)
+## 6. What the app does today (v38)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -467,6 +467,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Nov 30, 2026 | v38 | New team opens on "Add your team" (names first; Share appears once someone is added, and Share on a team with only its lead asks for names first); for leads, Add someone sits above the team name; typing a name already on another team asks "the same person, or someone new?" |
 | Nov 30, 2026 | v37 | The project's own web push key (made in the Firebase console) instead of Firebase's default: every Android phone lost its alert address within days on the default key, which Firebase warns Chrome's push service may refuse. Android phones move to the new key by themselves on their next open; iPhones on their next tapped renewal. Release checks for the key |
 | Nov 18, 2026 | v36 | A renewal that gets the same address string back (re-activated by Google) counts as done; no repeat renewal for an alert sent before it |
 | Nov 18, 2026 | v35 | Morning and Monday alerts also on clear days ("Everyone's in today" / "Nobody's on leave"); Alerts screen wording to match |

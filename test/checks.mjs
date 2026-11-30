@@ -187,3 +187,20 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
   const other=new Uint8Array(65); other[0]=4;
   localStorage.setItem("tl:pushKey",VAPID_KEY);
   ok(!(await onProjectKey(reg(other.buffer))) && !localStorage.getItem("tl:pushKey"),"registration on the old default key: the old key keeps being used, and a wrong note is cleared so the phone still moves"); }
+
+// v38: a new team adds names before sharing, and a typed name already on another team asks first
+{ meId="me1"; tid="tN"; teamDoc={name:"Nova",leadId:"me1",members:[{id:"me1",name:"Lead Person"}]};
+  allTeams=[{id:"tN",name:"Nova",leadId:"me1",members:[{id:"me1",name:"Lead Person"}]},
+            {id:"tO",name:"Orbit",leadId:"x",members:[{id:"p7",name:"Asha Rao"},{id:"x",name:"Other Lead"}]}];
+  ok(teamHasNoOneYet(),"a team with only its lead has nobody on it yet");
+  ok(/Add your team/.test(manageSheetHTML()) && !/data-act="share"/.test(manageSheetHTML()),"new team: the lead lands on 'Add your team', with no Share button yet");
+  ok(/Add your team's names first/.test(shareSheetHTML()) && /data-act="manage"/.test(shareSheetHTML()),"Share on an empty team asks for names first");
+  const h=manageSheetHTML(); ok(h.indexOf('id="amName"') < h.indexOf('id="tmRename"'),"adding people comes before the team name");
+  ok(sameNameElsewhere("  asha   RAO ")?.id==="p7","typing a name already on another team is spotted (spaces and capitals ignored)");
+  ok(!sameNameElsewhere("Asha"),"a partial name isn't treated as the same person");
+  teamDoc.members.push({id:"m2",name:"Bo Day"});
+  ok(!teamHasNoOneYet() && /data-act="share"/.test(manageSheetHTML()) && /Share the app/.test(shareSheetHTML()),"once someone is added, Share appears and works");
+  teamDoc.members.push({id:"p7",name:"Asha Rao"});
+  ok(!sameNameElsewhere("Asha Rao"),"someone already on this team isn't offered again");
+  teamDoc.leadId="other"; teamDoc.members=[{id:"me1",name:"Lead Person"}];
+  ok(!/Add your team's names first/.test(shareSheetHTML()),"a member who isn't the lead can always share"); }
