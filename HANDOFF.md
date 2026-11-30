@@ -415,11 +415,13 @@ switches the session to "Ask permissions" and approves each command.
    `gotAt` later than `sentAt` = delivered; then check the phone's notification
    settings before suspecting the alert system. Ankit confirmed the same day: his
    Pixel's Notification history listed the alerts (received, shown silently).
-   **Result of the week (checked November 30):** all three phones with alerts on
-   (Ankit's, another lead's, a third lead's, all Android) had their address refused
-   by Google: Ankit's on November 20 (a day after it worked), the second on
-   November 21 (repaired when opened on November 22, delivering since), the third
-   at its very first alert, 14 hours after it was set up. Cause found: the app asked
+   **Result of the week (checked November 30):** three phone records, two people,
+   all Android, and every record's address was refused by Google: Ankit's first
+   record on November 20 (a day after it worked); another lead's on November 21
+   (repaired when opened on November 22, delivering since); and Ankit's second
+   record (his phone started a fresh record on November 24, likely after a reinstall
+   or cleared data) at its very first alert, 14 hours after it was set up. Ankit's
+   first record is a leftover, marked dead and skipped. Cause found: the app asked
    for addresses with Firebase's default web push key; Firebase's own docs say
    Chrome's push service may require the project's own key. v37 uses the project's
    key (Firebase console → Project settings → Cloud Messaging → Web Push
@@ -427,6 +429,10 @@ switches the session to "Ask permissions" and approves each command.
    after it has moved (`tl:pushKey` on the phone; a fresh `updatedAt` and no `dead`
    on the record). If addresses still die after that, the remaining fix is a Play
    Store app (Ankit's decision, November 18).
+   November 30, 1:10 PM: Ankit's phone (current record) moved to the new key on
+   opening v37, and its test alert popped up at 1:12 PM. The other lead's phone moves
+   when it next opens the app. To check: the record's `updatedAt` after Nov 30 with
+   `dead: false`, then `sentAt` and `gotAt` on the following mornings.
 1. Alerts are on for everyone (`ALERTS_FOR_ALL = true`, v28, November 10, 2026). Each
    person turns them on in the app; Claude gave Ankit a WhatsApp note for the team. To hide the
    screen again (e.g. for a new trial), set it back to `false`: only phones that opened
