@@ -318,7 +318,7 @@ let dragging = false;
 const FORMER_CAP = 200;
 /* Bump this together with CACHE in sw.js on every upload — it is the only way
    to tell from a phone which version is actually running. */
-const APP_VERSION = "v38";
+const APP_VERSION = "v39";
 const COLORS = ["#E3530F","#94292E","#B45309","#0F766E","#9A3412","#1D4ED8",
                 "#166534","#BE185D","#6D28D9","#193D6C","#7C2D12","#0E7490"];
 /* Colours saved on people before the move to ICICI Bank colours (v23). Mapped
@@ -2374,7 +2374,10 @@ async function freshPushToken(){
       // again after this). A new registration counts as renewed even then.
       const now = await reg.pushManager.getSubscription();
       const newEnd = (now && now.endpoint) || "";
-      if(t && (t !== before || (newEnd && newEnd !== oldEnd))){ lsSet("pushKey", VAPID_KEY); return t; }
+      if(t && (t !== before || (newEnd && newEnd !== oldEnd))){
+        lsSet("pushKey", VAPID_KEY); lsSet("pushEnd", newEnd.slice(-10)); lsSet("renewAt", new Date().toISOString());
+        return t;
+      }
     } catch(e){}
     await new Promise(r => setTimeout(r, 1500 * (i + 1)));
   }
@@ -2463,6 +2466,27 @@ function alertWentMissing(d, last){
 const ISO = ms => ms ? new Date(ms).toISOString() : "";
 function lsJSON(k){ try { return JSON.parse(lsGet(k) || "null"); } catch(e){ return null; } }
 let recheckTimer = null;
+/* Phone check (v39, December 1, 2026): Ankit's phone kept losing its alert
+   registration within a day, on either key, while another lead's phone kept its
+   own for 8 days. Each open reports what the phone itself sees, before any repair,
+   so the cause shows: the registration gone or replaced (and whether Chrome said so),
+   the app's storage wiped (the record id itself changes then, as it starts with the
+   time the phone's storage was made), the key, the browser and Android versions. */
+async function phoneCheck(st){
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    const end = sub && sub.endpoint ? sub.endpoint.slice(-10) : "none";
+    let key = "-";
+    if(sub){ try { key = (await onProjectKey(reg)) ? "own" : "default"; } catch(e){ key = "?"; } }
+    const ua = navigator.userAgent;
+    const chg = st && st.subChange ? new Date(st.subChange.at).toISOString().slice(0, 16) + (st.subChange.hasNew ? "+new" : "-none") : "-";
+    return [APP_VERSION, isInstalled() ? "app" : "tab",
+      "chrome" + ((ua.match(/Chrome\/(\d+)/) || [])[1] || "?"), "android" + ((ua.match(/Android (\d+)/) || [])[1] || "?"),
+      "sub:" + end, "renewedSub:" + (lsGet("pushEnd") || "-"), "key:" + key,
+      "renewAt:" + (lsGet("renewAt") || "-").slice(0, 16), "chromeChanged:" + chg].join(" ").slice(0, 400);
+  } catch(e){ return "check failed: " + String(e && e.message || e).slice(0, 80); }
+}
 async function checkAlertsStopped(){
   if(!CONFIGURED || !db || lsGet("alertsOn") !== "1" || healing || Date.now() - stoppedCheckedAt < 600000) return;
   stoppedCheckedAt = Date.now();
@@ -2476,8 +2500,10 @@ async function checkAlertsStopped(){
     const st = await swAsk({ type:"alert-status" });
     const last = st && st.last ? st.last : null;
     // what the phone can see, so a failing phone can be spotted from the sender's side
-    const seen = { seenAt:new Date().toISOString(), gotAt: ISO(last && last.at), perm: Notification.permission };
-    if(d.gotAt !== seen.gotAt || d.perm !== seen.perm || !d.seenAt || Date.now() - Date.parse(d.seenAt) > 6 * 3600000)
+    const seen = { seenAt:new Date().toISOString(), gotAt: ISO(last && last.at), perm: Notification.permission,
+                   // before any repair below changes what it sees; never holds up the repair
+                   diag: await Promise.race([phoneCheck(st), new Promise(r => setTimeout(() => r("check timed out"), 3000))]) };
+    if(d.gotAt !== seen.gotAt || d.perm !== seen.perm || d.diag !== seen.diag || !d.seenAt || Date.now() - Date.parse(d.seenAt) > 6 * 3600000)
       setDoc(doc(db, "devices", deviceId()), seen, { merge:true }).catch(() => {});
     if(alertsState() !== "on") return;       // permission gone: the "turned alerts off" card asks
     let broken = d.dead === true;

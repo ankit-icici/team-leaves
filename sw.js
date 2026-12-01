@@ -2,7 +2,7 @@
    Caches the app itself so it opens with no signal.
    Your leave DATA is handled separately by Firestore's own offline cache. */
 
-const CACHE = "team-leaves-v38";
+const CACHE = "team-leaves-v39";
 const META = "team-leaves-meta";   // survives version changes: the last alert received
 const SHELL = ["./", "./index.html", "./manifest.json", "./mulish.woff2",
                 "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
@@ -118,8 +118,18 @@ function noteAlert(title, sent){
 self.addEventListener("message", e => {
   const m = e.data || {}, port = e.ports && e.ports[0];
   if(m.type === "alert-status" && port)
-    e.waitUntil(caches.open(META).then(c => c.match("last-alert")).then(r => r ? r.json() : null)
-      .catch(() => null).then(last => port.postMessage({ version: CACHE.replace("team-leaves-", ""), last })));
+    e.waitUntil(caches.open(META).then(c => Promise.all([c.match("last-alert"), c.match("sub-change")]))
+      .then(([r, q]) => Promise.all([r ? r.json() : null, q ? q.json() : null]))
+      .catch(() => [null, null])
+      .then(([last, subChange]) => port.postMessage({ version: CACHE.replace("team-leaves-", ""), last, subChange })));
+});
+
+/* Chrome replacing (or dropping) this phone's push registration on its own: noted
+   for the phone check, so it shows up on the phone's record at the next open. */
+self.addEventListener("pushsubscriptionchange", e => {
+  e.waitUntil(caches.open(META)
+    .then(c => c.put("sub-change", new Response(JSON.stringify({ at: Date.now(), hasNew: !!e.newSubscription }))))
+    .catch(() => {}));
 });
 
 /* Tapping an alert opens the app on the team it was about — reusing an open

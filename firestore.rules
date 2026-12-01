@@ -74,7 +74,9 @@ service cloud.firestore {
       allow create, update: if client()
         && request.resource.data.keys().hasOnly(
              ['token','subs','prefs','platform','updatedAt','testAt','off','dead','deadAt',
-               'seenAt','gotAt','perm','sentAt','sentTok'])
+               'seenAt','gotAt','perm','sentAt','sentTok','diag'])
+        && (!('diag' in request.resource.data)
+            || (request.resource.data.diag is string && request.resource.data.diag.size() < 500))
         && (!('token' in request.resource.data)
             || (request.resource.data.token is string && request.resource.data.token.size() < 1000));
       allow get: if client();

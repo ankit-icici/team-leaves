@@ -30,3 +30,11 @@ H.push(ev(JSON.stringify({ data:{ title:"B", body:"", sent:"2026-11-18T03:29:00.
 ok(JSON.parse(store["last-alert"]).sent==="2026-11-18T03:30:00.000Z", "the newest send stamp is kept even when an older alert arrives last");
 H.push(ev(JSON.stringify({ data:{ title:"C", body:"" } }))); await wait;
 ok(JSON.parse(store["last-alert"]).sent==="2026-11-18T03:30:00.000Z" && JSON.parse(store["last-alert"]).title==="C", "an alert without a stamp keeps the stamp and still notes the arrival");
+
+// v39: Chrome replacing the push registration on its own is noted for the phone check
+H.pushsubscriptionchange({ newSubscription: {}, waitUntil: p => { wait = p; } }); await wait;
+const sc = JSON.parse(store["sub-change"] || "null");
+ok(sc && sc.hasNew === true && Math.abs(Date.now() - sc.at) < 5000, "a registration swapped by Chrome is noted (with whether a new one came)");
+let reply2 = null;
+H.message({ data:{ type:"alert-status" }, ports:[{ postMessage: d => { reply2 = d; } }], waitUntil: p => { wait = p; } }); await wait;
+ok(reply2 && reply2.subChange && reply2.subChange.hasNew === true && reply2.last, "the phone check gets both the last alert and the registration change");

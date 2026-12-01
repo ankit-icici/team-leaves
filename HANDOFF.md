@@ -2,7 +2,7 @@
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
 first, then this file, then `DECISIONS.md`. Last brought up to date: November 18, 2026,
-for app version **v38**.
+for app version **v39**.
 
 ---
 
@@ -139,7 +139,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v38)
+## 6. What the app does today (v39)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -433,6 +433,16 @@ switches the session to "Ask permissions" and approves each command.
    opening v37, and its test alert popped up at 1:12 PM. The other lead's phone moves
    when it next opens the app. To check: the record's `updatedAt` after Nov 30 with
    `dead: false`, then `sentAt` and `gotAt` on the following mornings.
+   **December 1:** Ankit's address (made with the new key on November 30 at 1:10 PM,
+   test delivered at 1:12 PM) was refused at the 9:02 AM alert, while the other
+   lead's phone kept its address for 8 days on the old key and moved to the new key
+   that morning. So something on Ankit's phone removes the registration within about
+   a day. v39 adds the phone check (`diag`) to find what. Reading it: `sub:none` =
+   the registration is gone; `sub` different from `renewedSub` = it was replaced
+   (with `chromeChanged` if Chrome said so); a new record id (ids start with the time
+   the phone's storage was made) = the app's storage was wiped; `tab` = opened in a
+   browser tab instead of the installed app. Ankit's decision: find the cause first,
+   then decide on an Android app.
 1. Alerts are on for everyone (`ALERTS_FOR_ALL = true`, v28, November 10, 2026). Each
    person turns them on in the app; Claude gave Ankit a WhatsApp note for the team. To hide the
    screen again (e.g. for a new trial), set it back to `false`: only phones that opened
@@ -467,6 +477,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Dec 1, 2026 | v39 | Phone check: each open writes `diag` on the phone's record (app or tab, Chrome and Android version, the push registration now vs the one made at the last renewal, its key, when Chrome last swapped it), taken before any repair. Background part notes Chrome's own registration swaps. Rules allow `diag` |
 | Nov 30, 2026 | v38 | New team opens on "Add your team" (names first; Share appears once someone is added, and Share on a team with only its lead asks for names first); for leads, Add someone sits above the team name; typing a name already on another team asks "the same person, or someone new?" |
 | Nov 30, 2026 | v37 | The project's own web push key (made in the Firebase console) instead of Firebase's default: every Android phone lost its alert address within days on the default key, which Firebase warns Chrome's push service may refuse. Android phones move to the new key by themselves on their next open; iPhones on their next tapped renewal. Release checks for the key |
 | Nov 18, 2026 | v36 | A renewal that gets the same address string back (re-activated by Google) counts as done; no repeat renewal for an alert sent before it |
