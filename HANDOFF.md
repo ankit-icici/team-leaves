@@ -443,6 +443,15 @@ switches the session to "Ask permissions" and approves each command.
    the phone's storage was made) = the app's storage was wiped; `tab` = opened in a
    browser tab instead of the installed app. Ankit's decision: find the cause first,
    then decide on an Android app.
+   First check, December 1, 1:10 PM (Ankit's phone, installed app, Chrome 158):
+   `sub:none`: the push registration made on November 30 was gone from the phone
+   itself, while the app's storage (same record id) was untouched. Ankit says Team
+   Leaves notifications were already allowed in his phone settings (not switched
+   off). So Chrome dropped the registration on its own; the app then made a new one
+   (recorded in `renewedSub`). Next: his check after the December 2 alert shows
+   whether it's gone again and whether Chrome reported the change (`chromeChanged`).
+   Note: Chrome reports every Android phone as "Android 10" in its user agent, so the
+   `android` part of `diag` means nothing.
 1. Alerts are on for everyone (`ALERTS_FOR_ALL = true`, v28, November 10, 2026). Each
    person turns them on in the app; Claude gave Ankit a WhatsApp note for the team. To hide the
    screen again (e.g. for a new trial), set it back to `false`: only phones that opened
