@@ -459,6 +459,9 @@ switches the session to "Ask permissions" and approves each command.
    loss is specific to Ankit's phone. Weakness found: a second check in the same
    visit (after the repair) overwrites `diag`, so the before-repair reading of
    December 2 was lost; keep the earlier reading if the check is ever changed.
+   Ankit checked his Pixel the same day: Private DNS Automatic, Chrome notifications
+   for web apps on, battery Optimized (all normal). He won't change battery settings
+   (decision log). Not yet tried: removing and reinstalling the app.
 1. Alerts are on for everyone (`ALERTS_FOR_ALL = true`, v28, November 10, 2026). Each
    person turns them on in the app; Claude gave Ankit a WhatsApp note for the team. To hide the
    screen again (e.g. for a new trial), set it back to `false`: only phones that opened
