@@ -452,6 +452,13 @@ switches the session to "Ask permissions" and approves each command.
    whether it's gone again and whether Chrome reported the change (`chromeChanged`).
    Note: Chrome reports every Android phone as "Android 10" in its user agent, so the
    `android` part of `diag` means nothing.
+   **December 2:** the other lead's phone (moved to the new key on December 1)
+   received the 9:02 alert within a second (`gotAt` = `sentAt`): working. Ankit's
+   registration made on December 1 at 1:10 PM was refused at 10:47 PM the same
+   night (under 10 hours); Chrome reported no change (`chromeChanged:-`). So the
+   loss is specific to Ankit's phone. Weakness found: a second check in the same
+   visit (after the repair) overwrites `diag`, so the before-repair reading of
+   December 2 was lost; keep the earlier reading if the check is ever changed.
 1. Alerts are on for everyone (`ALERTS_FOR_ALL = true`, v28, November 10, 2026). Each
    person turns them on in the app; Claude gave Ankit a WhatsApp note for the team. To hide the
    screen again (e.g. for a new trial), set it back to `false`: only phones that opened
