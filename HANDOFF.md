@@ -1,8 +1,8 @@
 # Team Leaves: handoff
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
-first, then this file, then `DECISIONS.md`. Last brought up to date: November 18, 2026,
-for app version **v39**.
+first, then this file, then `DECISIONS.md`. Last brought up to date: December 27, 2026,
+for app version **v40**.
 
 ---
 
@@ -28,7 +28,7 @@ sees who's out. It is **not** an approval system, only visibility.
 | `alerts/apps-script/` | The alert sender, run by Google Apps Script (section 6, Alerts): `logic.js`, `Code.js`, `appsscript.json`. |
 | `alerts/test-alerts.mjs` | The sender's checks, including whole runs against a fake database. |
 | `mulish.woff2`, `mulish-OFL.txt` | Mulish, the ICICI Bank typeface: the brand master (`~/Desktop/ICICI Brand/03 Font - Mulish/`) cut down to Latin characters (29 KB), and its free licence. |
-| `sw.js` | Service worker: caches the app shell so it opens offline. Holds the cache version. |
+| `sw.js` | Service worker: caches the app shell so it opens offline. Holds the cache version. Deletes only its own old copies (v40): other apps at `ankit-icici.github.io` share the same store. |
 | `manifest.json` | Makes it installable (name, icons, colours). |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | App icons, in ICICI Bank orange and maroon since v23. |
 | `test/` | Test tools (section 7): `run-checks.py` runs every check (`checks.mjs` for the app, `sw-checks.mjs` for alert display, and the sender's checks); `make-test-copy.py` + `mock-firebase.js` + `mock-messaging.js` + `seed.html` make a private copy of the app on a fake database with made-up teams. |
@@ -139,7 +139,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v39)
+## 6. What the app does today (v40)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -496,6 +496,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Dec 27, 2026 | v40 | An update deletes only this app's own old offline copies. Before, it also wiped those of every other app at `ankit-icici.github.io`, which then didn't open without signal until next opened online |
 | Dec 1, 2026 | v39 | Phone check: each open writes `diag` on the phone's record (app or tab, Chrome and Android version, the push registration now vs the one made at the last renewal, its key, when Chrome last swapped it), taken before any repair. Background part notes Chrome's own registration swaps. Rules allow `diag` |
 | Nov 30, 2026 | v38 | New team opens on "Add your team" (names first; Share appears once someone is added, and Share on a team with only its lead asks for names first); for leads, Add someone sits above the team name; typing a name already on another team asks "the same person, or someone new?" |
 | Nov 30, 2026 | v37 | The project's own web push key (made in the Firebase console) instead of Firebase's default: every Android phone lost its alert address within days on the default key, which Firebase warns Chrome's push service may refuse. Android phones move to the new key by themselves on their next open; iPhones on their next tapped renewal. Release checks for the key |

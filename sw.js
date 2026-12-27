@@ -2,7 +2,7 @@
    Caches the app itself so it opens with no signal.
    Your leave DATA is handled separately by Firestore's own offline cache. */
 
-const CACHE = "team-leaves-v39";
+const CACHE = "team-leaves-v40";
 const META = "team-leaves-meta";   // survives version changes: the last alert received
 const SHELL = ["./", "./index.html", "./manifest.json", "./mulish.woff2",
                 "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
@@ -17,9 +17,11 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
+  // Only its own old versions: META stays, and other apps on this address keep
+  // theirs in the same place.
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== META).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => /^team-leaves-v/.test(k) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

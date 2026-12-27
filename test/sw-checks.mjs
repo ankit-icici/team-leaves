@@ -6,7 +6,8 @@ const self = { addEventListener:(t,f)=>{ H[t]=f; }, registration:{ scope:"https:
   showNotification:(t,o)=>{ shown={t,o}; return Promise.resolve(); } },
   clients:{ matchAll:async()=>[], openWindow:async u=>{ opened=u; } }, skipWaiting(){} };
 const store = {};
-const caches = { open:async()=>({ addAll:async()=>{}, put:async(k,r)=>{ store[k]=await r.text(); }, match:async k=> store[k] ? { json:async()=>JSON.parse(store[k]) } : null }), keys:async()=>[], match:async()=>null };
+let names = []; const deleted = [];
+const caches = { open:async()=>({ addAll:async()=>{}, put:async(k,r)=>{ store[k]=await r.text(); }, match:async k=> store[k] ? { json:async()=>JSON.parse(store[k]) } : null }), keys:async()=>names, delete:async k=>{ deleted.push(k); }, match:async()=>null };
 new Function("self","caches","location","fetch", fs.readFileSync(process.argv[2],"utf8"))(self, caches, {origin:"https://x"}, async()=>({ok:true}));
 const ok=(c,m)=>{ console.log((c?"ok   ":"FAIL ")+m); if(!c) process.exitCode=1; };
 let wait=null;
@@ -38,3 +39,10 @@ ok(sc && sc.hasNew === true && Math.abs(Date.now() - sc.at) < 5000, "a registrat
 let reply2 = null;
 H.message({ data:{ type:"alert-status" }, ports:[{ postMessage: d => { reply2 = d; } }], waitUntil: p => { wait = p; } }); await wait;
 ok(reply2 && reply2.subChange && reply2.subChange.hasNew === true && reply2.last, "the phone check gets both the last alert and the registration change");
+
+// v40: every app at this address shares one cache store; an update clears only our own old copies
+self.clients.claim = async () => {};
+const now = "team-leaves-" + reply.version;
+names = ["team-leaves-v1", "team-leaves-v39", now, "team-leaves-meta", "gym-v23", "attendance-v11", "sg-attendance-v4", "other"];
+H.activate({ waitUntil: p => { wait = p; } }); await wait;
+ok(deleted.join() === "team-leaves-v1,team-leaves-v39", "an update deletes only this app's old copies: " + deleted.join(", "));
