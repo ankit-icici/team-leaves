@@ -1,4 +1,4 @@
-// Checks for the alert display in sw.js: loads the worker with a fake `self`.
+// Checks for the alert display and the offline copies in sw.js: loads the worker with a fake `self`.
 // Run by test/run-checks.py.
 import fs from "node:fs";
 const H = {}; let shown = null, opened = null;
@@ -6,9 +6,10 @@ const self = { addEventListener:(t,f)=>{ H[t]=f; }, registration:{ scope:"https:
   showNotification:(t,o)=>{ shown={t,o}; return Promise.resolve(); } },
   clients:{ matchAll:async()=>[], openWindow:async u=>{ opened=u; } }, skipWaiting(){} };
 const store = {};
+let net = async()=>({ok:true});
 let names = []; const deleted = [];
 const caches = { open:async()=>({ addAll:async()=>{}, put:async(k,r)=>{ store[k]=await r.text(); }, match:async k=> store[k] ? { json:async()=>JSON.parse(store[k]) } : null }), keys:async()=>names, delete:async k=>{ deleted.push(k); }, match:async()=>null };
-new Function("self","caches","location","fetch", fs.readFileSync(process.argv[2],"utf8"))(self, caches, {origin:"https://x"}, async()=>({ok:true}));
+new Function("self","caches","location","fetch", fs.readFileSync(process.argv[2],"utf8"))(self, caches, {origin:"https://x"}, r=>net(r));
 const ok=(c,m)=>{ console.log((c?"ok   ":"FAIL ")+m); if(!c) process.exitCode=1; };
 let wait=null;
 const ev = data => ({ data: data===undefined?null:{ json:()=>JSON.parse(data) }, waitUntil:p=>{ wait=p; } });
@@ -46,3 +47,24 @@ const now = "team-leaves-" + reply.version;
 names = ["team-leaves-v1", "team-leaves-v39", now, "team-leaves-meta", "gym-v23", "attendance-v11", "sg-attendance-v4", "other"];
 H.activate({ waitUntil: p => { wait = p; } }); await wait;
 ok(deleted.join() === "team-leaves-v1,team-leaves-v39", "an update deletes only this app's old copies: " + deleted.join(", "));
+
+// v41: the Firebase files are saved for opening without signal, even though the page
+// reads each one before the store is ready (copying it only then fails, and nothing was saved)
+const sdk = "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+const get = () => { let r; H.fetch({ request:{ method:"GET", url:sdk, mode:"cors", toString:()=>sdk }, respondWith:p=>{ r=p; } }); return r; };
+const openNow = caches.open, crash = [];
+process.on("unhandledRejection", e => crash.push(e.message));
+caches.open = async n => { await new Promise(r => setTimeout(r, 20)); return openNow(n); };
+net = async () => new Response("firebase code");
+const seen = await (await get()).text();
+await new Promise(r => setTimeout(r, 60));
+ok(seen === "firebase code" && store[sdk] === "firebase code" && !crash.length, "a Firebase file is saved after the page has read it" + (crash.length ? " (" + crash[0] + ")" : ""));
+caches.match = async r => store[r] ? new Response(store[r]) : undefined;
+net = async () => { throw new TypeError("offline"); };
+const off = await get();
+ok(off && await off.text() === "firebase code", "without signal, the saved Firebase file is used");
+caches.open = async () => { throw new Error("no space"); };
+net = async () => new Response("newer"); caches.match = async () => undefined;
+const full = await (await get()).text();
+await new Promise(r => setTimeout(r, 40));   // a failed save is reported a moment later
+ok(full === "newer" && !crash.length, "a full phone (nothing can be saved) still opens the app when online");

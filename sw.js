@@ -2,7 +2,7 @@
    Caches the app itself so it opens with no signal.
    Your leave DATA is handled separately by Firestore's own offline cache. */
 
-const CACHE = "team-leaves-v40";
+const CACHE = "team-leaves-v41";
 const META = "team-leaves-meta";   // survives version changes: the last alert received
 const SHELL = ["./", "./index.html", "./manifest.json", "./mulish.woff2",
                 "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
@@ -80,7 +80,9 @@ self.addEventListener("fetch", e => {
     caches.match(req).then(hit => {
       const fresh = fetch(req).then(res => {
         if(res && res.ok){
-          caches.open(CACHE).then(c => c.put(req, res.clone()));
+          // copied before the page gets it: once the page reads it, it can't be copied
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
         }
         return res;
       }).catch(() => hit);

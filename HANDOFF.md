@@ -2,7 +2,7 @@
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
 first, then this file, then `DECISIONS.md`. Last brought up to date: December 27, 2026,
-for app version **v40**.
+for app version **v41**.
 
 ---
 
@@ -28,10 +28,10 @@ sees who's out. It is **not** an approval system, only visibility.
 | `alerts/apps-script/` | The alert sender, run by Google Apps Script (section 6, Alerts): `logic.js`, `Code.js`, `appsscript.json`. |
 | `alerts/test-alerts.mjs` | The sender's checks, including whole runs against a fake database. |
 | `mulish.woff2`, `mulish-OFL.txt` | Mulish, the ICICI Bank typeface: the brand master (`~/Desktop/ICICI Brand/03 Font - Mulish/`) cut down to Latin characters (29 KB), and its free licence. |
-| `sw.js` | Service worker: caches the app shell so it opens offline. Holds the cache version. Deletes only its own old copies (v40): other apps at `ankit-icici.github.io` share the same store. |
+| `sw.js` | Service worker: caches the app shell and the Firebase files (v41) so it opens offline. Holds the cache version. Deletes only its own old copies (v40): other apps at `ankit-icici.github.io` share the same store. |
 | `manifest.json` | Makes it installable (name, icons, colours). |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | App icons, in ICICI Bank orange and maroon since v23. |
-| `test/` | Test tools (section 7): `run-checks.py` runs every check (`checks.mjs` for the app, `sw-checks.mjs` for alert display, and the sender's checks); `make-test-copy.py` + `mock-firebase.js` + `mock-messaging.js` + `seed.html` make a private copy of the app on a fake database with made-up teams. |
+| `test/` | Test tools (section 7): `run-checks.py` runs every check (`checks.mjs` for the app, `sw-checks.mjs` for alert display and offline copies, and the sender's checks); `make-test-copy.py` + `mock-firebase.js` + `mock-messaging.js` + `seed.html` make a private copy of the app on a fake database with made-up teams. |
 | `firestore.rules` | Database security rules. A copy only: the live rules are whatever was last published in the Firebase console. Published November 10, 2026 (adds `devices`), through the Firebase Rules API, and checked: phones read teams and write their own alert record, but can't read any record, add other fields or delete. |
 | `SETUP.md`, `SETUP-V4.md` | One-time setup records from August 2026 (first setup, then the move to one link for everyone). History only: parts are out of date. |
 | `CLAUDE.md` | Read-first rules for any session. |
@@ -139,7 +139,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v40)
+## 6. What the app does today (v41)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -343,7 +343,11 @@ say so once and let him decide.
 **Other**
 - Share sheet: copy the link, or copy a ready WhatsApp message.
 - "Leave <team> on this phone" hides it here only.
-- Installable PWA; works offline. Every sheet and mode is a history entry, so Android
+- Installable PWA; works offline. The page, font and icons are saved on the first open;
+  the Firebase files (v41) on the next one, because on a first open they load before the
+  background part (`sw.js`) is running. After an update the page normally
+  reloads itself, which saves them again (one gap: open item 4). The test copy replaces the Firebase files with a fake, so it can't
+  show a fault here: test the real page with the database blocked. Every sheet and mode is a history entry, so Android
   Back closes one layer at a time; each sheet also has its own ← / ✕ for iPhone.
 - Staying current (v25): whenever the app comes back to the front it asks for a new
   version; once one is installed the page reloads itself, but never while a sheet, form
@@ -473,6 +477,11 @@ switches the session to "Ask permissions" and approves each command.
    "Team Leaves" instead of "Leaves".
 3. Change alerts come within about 5 minutes (the Apps Script timer), not instantly.
    Instant would need Firebase's paid Blaze plan (card on file); Ankit chose free.
+4. An update deletes the old version's saved Firebase files; the new version saves its own
+   at the next open with signal. If a phone updates in the background, or the app is closed
+   before it reloads, and its next open has no signal, it can still stop at "Starting up…"
+   (found in review of v41; no worse than before). Fix if wanted: when updating, carry the
+   saved `www.gstatic.com` files over from the old copy before deleting it.
 
 Earlier: none from the October 29, 2026 review: the brand, team-list clutter, Excel, own-name,
 sync-warning, range-removal and confirmation items were done in v23. The bank office
@@ -496,6 +505,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Dec 27, 2026 | v41 | The Firebase files are now really saved on the phone, so the app opens without signal. Before, each save failed silently (copied after the page had already read the file), so it opened offline only while the browser happened to keep its own copy; otherwise it stopped at "Starting up…" |
 | Dec 27, 2026 | v40 | An update deletes only this app's own old offline copies. Before, it also wiped those of every other app at `ankit-icici.github.io`, which then didn't open without signal until next opened online |
 | Dec 1, 2026 | v39 | Phone check: each open writes `diag` on the phone's record (app or tab, Chrome and Android version, the push registration now vs the one made at the last renewal, its key, when Chrome last swapped it), taken before any repair. Background part notes Chrome's own registration swaps. Rules allow `diag` |
 | Nov 30, 2026 | v38 | New team opens on "Add your team" (names first; Share appears once someone is added, and Share on a team with only its lead asks for names first); for leads, Add someone sits above the team name; typing a name already on another team asks "the same person, or someone new?" |
