@@ -7,6 +7,7 @@ project are in `~/Desktop/AI/BEST_PRACTICES.md`, not here.
 
 | Date | Decision | Why / notes |
 |---|---|---|
+| Jan 2, 2027 | In the List, By team lead comes first and A–Z second; leave dates show under or beside each name, with no tap per person. A lead's team is a two-week planner, and every marked leave must be easy to match to its date, also for the last name; A–Z is a table of names and dates. | Ankit picked these from three designs shown on real screens ("list is anyways not a very pleasant ui/ux experience"). |
 | Jan 2, 2027 | In a big team, the List finds any person at once (search) and can be shown team lead by team lead. | Ankit, from the team's feedback: in a big team a person was hard to find without scrolling the whole list. Claude's choices: from 8 people up, groups worked out from the other teams with nothing to set up, smaller teams unchanged. |
 | Jan 2, 2027 | Leads get their alerts by email too, tried on Ankit's address first, then every lead on his word. | Ankit ("Yes, add email"): web alerts never became reliable and the cause in Chrome wasn't found. Email was recommended over Telegram, WhatsApp (paid) and an Android app. |
 | Jan 2, 2027 | No Android app for now; alerts stay as web alerts. | Ankit ("Not now"), after the January 2 check showed web alerts stopping on more than one Android phone. Don't offer it again unless he raises alerts. |

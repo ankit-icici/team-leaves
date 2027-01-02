@@ -269,7 +269,20 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
   const all=new Set(g.groups.flatMap(z=>z.people.map(m=>m.id)).concat(g.rest.map(m=>m.id))); ok(all.size===teamDoc.members.length,"by team lead shows every person on the team");
   ok(findPeople("vik").length===2 && findPeople("SHAH vik")[0].id==="v2" && findPeople("khan")[0].id==="b","search by any part of a name, in any order");
   ok(bigTeam() && /id="pq"/.test(peopleHTML()) && (view="people",chipsHTML()===""),"a big team gets the search box instead of the long row of names");
-  listQ="khan"; openRows.clear(); { const x=bigListHTML(), k=/data-act="prow" data-id="([^"]+)"/.exec(x)[1]; ok(/aria-expanded="true"/.test(x),"a search with few matches opens them"); openRows.add(k); ok(/aria-expanded="false"/.test(bigListHTML()),"…and a tap closes one"); openRows.clear(); }
-  listQ=""; listBy="lead"; openLeads.add("a"); openLeads.add("s2"); openRows.add("a:k"); ok((bigListHTML().match(/prow"><button[^>]*aria-expanded="true"/g)||[]).length===1,"someone under two leads opens only where tapped"); openRows.clear(); openLeads.clear(); listBy="name";
+  listQ="khan"; ok(/Bilal Khan/.test(bigListHTML()) && /Sunil(&#39;|')s team/.test(bigListHTML()),"search shows the person with their lead"); listQ="";
+  // the planner: dates in the boxes, runs, paging
+  { const k0=todayKey(), k=n=>addDays(k0,n), day=n=>parse(k(n)).getDate(), L=leaves; listBy="lead";
+    leaves={k:{[k(0)]:"full",[k(1)]:"full",[k(5)]:"full",[k(20)]:"full"},v:{[k(13)]:"full"}};
+    openLeads.add("a"); openLeads.add("s2"); gridAt.clear(); let h=bigListHTML(), a=plannerHTML("a",[member("a"),member("k"),member("v")]);
+    ok(h.includes(a),"opening a lead shows the two-week planner");
+    const box=[...a.matchAll(/<i class="([^"]*)">(\d+)<\/i><\/td>/g)].map(x=>x[1].trim()+":"+x[2]).join(" ");
+    ok(box===`s:${day(0)} e:${day(1)} s e:${day(5)} s e:${day(13)}`,"each orange box carries its own date: "+box);
+    ok(/data-d="-1"[^>]*disabled/.test(a) && !/data-d="1"[^>]*disabled/.test(a),"back is off at today; next is on while someone has later leave");
+    ok(/No leaves coming up/.test(a) && a.split("sub").length===4,"every person has a row, with their dates written under the name");
+    leaves.k[k(14)]="full"; leaves.v[k(14)]="full"; ok(plannerHTML("a",[member("v")]).includes(`class="s">${day(13)}</i>`),"a leave that runs past the two weeks keeps a square end"); delete leaves.k[k(14)]; delete leaves.v[k(14)];
+    gridAt.set("a",1); a=plannerHTML("a",[member("k"),member("v")]); ok(a.includes(`e">${day(20)}</i>`) && /data-d="1"[^>]*disabled/.test(a) && !/class="t"/.test(a),"the next two weeks");
+    ok(shortRuns("k").split(", ").length===3,"consecutive days read as one leave: "+shortRuns("k")); gridAt.clear(); openLeads.clear();
+    const two=shortNames([{name:"Vikram"},{name:"Vikram Shah"},{name:"Asha Rao"}]); ok(two({name:"Vikram Shah"})==="Vikram S" && two({name:"Asha Rao"})==="Asha","two people with the same first name stay apart");
+    listBy="name"; h=bigListHTML(); ok(teamDoc.members.every(m=>h.includes(m.name)) && /None coming up/.test(h) && /Today<\/b>/.test(h),"A–Z: everyone, with all their dates"); leaves=L; }
   listQ='<img src=x>'; ok(!/<img/.test(bigPeopleHTML()) && /No one called/.test(bigListHTML()),"a search with no match says so, as text"); listQ="";
   teamDoc={name:"Small",leadId:"a",members:teamDoc.members.slice(0,5)}; ok(!/id="pq"/.test(peopleHTML()) && /Whole team/.test(chipsHTML()),"a small team keeps its plain list"); view="calendar"; }
