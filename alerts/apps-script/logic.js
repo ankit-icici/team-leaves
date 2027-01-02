@@ -157,7 +157,70 @@ function subscribers(devices, tid, rosterIds, mid) {
   });
 }
 
-if (typeof module !== "undefined") module.exports = { dParse: dParse, dKey: dKey, addDays: addDays, istNow: istNow,
+/* ── Email (January 2, 2027) ───────────────────────────────────────────
+   The same alerts by email: nothing on a phone can expire. One email per person
+   per run, covering every team they lead. */
+function cleanEmail(x) {
+  var e = String(x || "").trim().toLowerCase();
+  return e.length <= 200 && /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[a-z]{2,}$/.test(e) ? e : "";
+}
+function escHTML(x) {
+  return String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+/* blocks: [{team, head, lines:[text], note}] -> {subject, text, html} */
+function mailBody(subject, blocks, button, url, foot) {
+  var text = blocks.map(function (b) {
+    return [b.team, b.head].filter(Boolean).concat(b.lines || []).join("\n");
+  }).join("\n\n") + "\n\n" + button + ": " + url + "\n\n" + foot;
+  var font = "font-family:Mulish,Arial,sans-serif;";
+  var html = '<div style="background:#FFF8F3;padding:20px 12px;' + font + '">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #F1E0D4;border-radius:14px">'
+    + '<tr><td style="background:#E3530F;border-radius:13px 13px 0 0;padding:14px 20px;color:#ffffff;font-size:16px;font-weight:bold;' + font + '">Team Leaves</td></tr>'
+    + blocks.map(function (b, i) {
+        return '<tr><td style="padding:18px 20px ' + (i === blocks.length - 1 ? "4px" : "14px") + ";" + (i ? "border-top:1px solid #F1E0D4;" : "") + font + '">'
+          + (b.team ? '<div style="font-size:14px;color:#6B5A4E;padding-bottom:3px">' + escHTML(b.team) + "</div>" : "")
+          + (b.head ? '<div style="font-size:18px;line-height:1.35;font-weight:bold;color:#2A1C14">' + escHTML(b.head) + "</div>" : "")
+          + (b.lines || []).map(function (l) { return '<div style="font-size:16px;line-height:1.55;color:#2A1C14;padding-top:6px">' + escHTML(l) + "</div>"; }).join("")
+          + "</td></tr>";
+      }).join("")
+    + '<tr><td style="padding:16px 20px 20px"><a href="' + escHTML(url) + '" style="display:inline-block;background:#E3530F;color:#ffffff;text-decoration:none;font-size:16px;font-weight:bold;padding:12px 22px;border-radius:12px;' + font + '">' + escHTML(button) + "</a></td></tr>"
+    + "</table>"
+    + '<div style="max-width:480px;margin:12px auto 0;font-size:13px;line-height:1.5;color:#6B5A4E;text-align:center;' + font + '">' + escHTML(foot) + "</div></div>";
+  return { subject: subject, text: text, html: html };
+}
+var MAIL_FOOT = "You get this because you lead a team in Team Leaves. To stop it, open Team Leaves, tap your name, then Alerts.";
+/* items: [{team, tid, msg:[title, text], week}] for one person */
+function morningMail(items, today, appUrl) {
+  var wk = items.filter(function (x) { return x.week; }).length, clear = items.every(function (x) { return /^Everyone's in/.test(x.msg[0]); });
+  var one = items.length === 1, subject;
+  if (one) subject = items[0].msg[0] + (items[0].week ? DOT + items[0].team : "");
+  else if (wk) { var span = (items[0].msg[0].match(/\(.*\)$/) || [""])[0];
+    subject = (clear ? "Everyone's in this week" : "Who's on leave this week") + (span ? " " + span : ""); }
+  else subject = (clear ? "Everyone's in today" : "Who's on leave today") + DOT + dayLabel(today, today.getUTCFullYear());
+  return mailBody(subject, items.map(function (x) {
+    return { team: x.team, head: x.week ? x.msg[0] : x.msg[0].split(DOT)[0], lines: x.msg[1].split("\n") };
+  }), "Open Team Leaves", appUrl + (one ? "?t=" + items[0].tid : ""), MAIL_FOOT);
+}
+/* items: [{team, tid, msg:["Bilal marked leave", "Thu 19 Nov · Team"]}] for one person */
+function changeMail(items, appUrl) {
+  var names = []; items.forEach(function (x) { if (names.indexOf(x.team) < 0) names.push(x.team); });
+  var subject = (items.length === 1 ? items[0].msg[0] : items.length + " leave updates") + DOT + (names.length === 1 ? names[0] : names.length + " teams");
+  return mailBody(subject, items.map(function (x) {
+    var tail = DOT + x.team, line = x.msg[1];
+    return { team: x.team, head: x.msg[0], lines: [line.slice(-tail.length) === tail ? line.slice(0, -tail.length) : line] };
+  }), "Open Team Leaves", appUrl + (names.length === 1 ? "?t=" + items[0].tid : ""), MAIL_FOOT);
+}
+function confirmMail(link) {
+  return mailBody("Confirm your email for Team Leaves", [{ head: "Start your leave alerts by email",
+    lines: ["Tap the button to confirm this address. You'll then get who's on leave at 9 AM on working days, and new or cancelled leaves as they happen."] }],
+    "Confirm my email", link, "Didn't ask for this? Ignore it, and nothing more will be sent.");
+}
+function testMail(appUrl) {
+  return mailBody("Email alerts are working", [{ head: "Your emails are set up", lines: ["Your leave alerts will arrive like this one."] }], "Open Team Leaves", appUrl, MAIL_FOOT);
+}
+
+if (typeof module !== "undefined") module.exports = { cleanEmail: cleanEmail, escHTML: escHTML, morningMail: morningMail,
+  changeMail: changeMail, confirmMail: confirmMail, testMail: testMail, dParse: dParse, dKey: dKey, addDays: addDays, istNow: istNow,
   isWorkingDay: isWorkingDay, stretches: stretches, stretchLabel: stretchLabel, shortNames: shortNames,
   changeAlert: changeAlert, diffTeam: diffTeam, morningAlert: morningAlert, weekAlert: weekAlert,
   wants: wants, liveDevices: liveDevices, subscribers: subscribers };

@@ -1,8 +1,8 @@
 # Team Leaves: handoff
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
-first, then this file, then `DECISIONS.md`. Last brought up to date: December 27, 2026,
-for app version **v41**.
+first, then this file, then `DECISIONS.md`. Last brought up to date: January 2, 2027,
+for app version **v42**.
 
 ---
 
@@ -79,6 +79,8 @@ devices/{deviceId}          → { token, subs:[{tid, mid}], prefs:{morning, week
                                 platform, updatedAt, off, testAt, dead, deadAt,
                                 seenAt, gotAt, perm,      // phone's own report (v34)
                                 sentAt, sentTok }         // sender: last alert Google accepted
+mail/{memberId}             → { to, on, rev, prefs, code, testAt, updatedAt }  // write-only: nobody can read it back
+mailstatus/{memberId}       → { state: waiting|on|off, rev }   // written by the sender; no address
 meta/alerts                 → { state: JSON text: last run's upcoming dates per team,
                                 lastMorning, tests }          // sender only
 ```
@@ -139,7 +141,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v41)
+## 6. What the app does today (v42)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -157,6 +159,20 @@ say so once and let him decide.
   the phone picks up the new team by itself and shows a toast. If the phone is on the
   first-run team list at that moment, it opens that team straight away (v22).
 - Team chips at the top switch between the teams joined on this phone.
+
+**The list (v42)**
+- Teams under 8 people keep the plain list with the row of names on top.
+- From 8 people up (`BIG`): a search box that stays pinned while scrolling (any part of a
+  name, words in any order; up to 3 matches open with all their leaves), one short row
+  per person (today's status and next leave; tap for the rest), and **A–Z** or **By team
+  lead** (remembered on the phone, `tl:listBy`). Someone picked in the calendar is
+  already searched when List is opened.
+- **By team lead** is worked out, never set up (`leadGroups()`): anyone here who leads
+  another team gets a group, with the people of that team who are also here. People are
+  matched by member id, then the same full name, then a one-word name that fits exactly
+  one person. A lead with two teams gets one group; someone on two leads' teams shows
+  under both; the rest are under "Everyone else". The big team's own lead has no group.
+  A group shows only people who are on the team being viewed.
 
 **Marking leave**
 - Calendar tab: tap a future date to mark or unmark it, instantly, no confirmation.
@@ -290,6 +306,30 @@ say so once and let him decide.
     is hiding Team Leaves alerts (Do Not Disturb, Battery Saver, notification settings).
     A "Show a sample alert" button was removed in v29: it looked like a second test
     button (Ankit).
+- **Alerts by email (v42, on trial).** Chrome drops some phones' alert registration and
+  the cause was never found, so leads can get the same alerts by email, which nothing
+  on a phone can expire. `EMAIL_FOR_ALL = false`: only a phone that opened
+  `…/team-leaves/#email` once sees the box (Alerts → By email). To give it to every
+  lead, set it to `true`, bump the version and release.
+  - The lead types an address; the app writes it to `mail/{their member id}` for each
+    team they lead. The sender emails a link (`?mail=<ids>.<code>`), and only a
+    confirmed address ever gets leave details, so a typo can't send colleagues' names
+    to a stranger. At most 3 confirmation emails a day per person. A changed address
+    takes over once confirmed; the old one works until then. Status reaches the app
+    through `mailstatus`; `rev` ties it to the request, and the later `rev` wins, so two
+    phones of one lead stay in step. A phone never writes to a member id that already has
+    email set up elsewhere (tapping another lead's name can't redirect their emails). If
+    the requests can't be read, the sender uses the last confirmed address and choices. Everything takes up to 5
+    minutes (the sender's timer).
+  - One email per person per run, covering every team they lead: 9 AM on working days,
+    Monday's week ahead, and new or cancelled leaves. The switches under "What you'll
+    get" apply to both phone and email. Wording and layout: `logic.js`.
+  - Emails are queued in the sender's private state before sending and retried each run
+    for up to 12 hours, so a busy mail service doesn't lose one. Google's free limit is
+    100 recipients a day. They come from the owner's Gmail, named "Team Leaves".
+  - Needs the `script.send_mail` permission: after adding a permission to
+    `appsscript.json`, run `allowEmail` once in the editor as the owner and allow it.
+    Until then every run fails, phone alerts included.
 - iPhone: alerts need the app on the Home Screen (iOS 16.4+); the screen explains how.
   Blocked phones get click-by-click steps to allow notifications.
 - How it works: the app gets a push token from Firebase Cloud Messaging (default key,
@@ -516,6 +556,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Jan 2, 2027 | v42 | Alerts by email for team leads, on trial (only phones that opened the link with `#email`). Sender: confirmed addresses only, one email per lead per run, queued and retried. List in teams of 8 or more: pinned search, short rows, A–Z or by team lead |
 | Dec 27, 2026 | v41 | The Firebase files are now really saved on the phone, so the app opens without signal. Before, each save failed silently (copied after the page had already read the file), so it opened offline only while the browser happened to keep its own copy; otherwise it stopped at "Starting up…" |
 | Dec 27, 2026 | v40 | An update deletes only this app's own old offline copies. Before, it also wiped those of every other app at `ankit-icici.github.io`, which then didn't open without signal until next opened online |
 | Dec 1, 2026 | v39 | Phone check: each open writes `diag` on the phone's record (app or tab, Chrome and Android version, the push registration now vs the one made at the last renewal, its key, when Chrome last swapped it), taken before any repair. Background part notes Chrome's own registration swaps. Rules allow `diag` |

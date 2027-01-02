@@ -90,11 +90,13 @@ const db = {};            // "teams/A" -> plain object
 const sent = [];          // what reached the fake messaging service
 const dead = new Set(["TOKEN-GONE"]);
 let fcmFailOnce = false;
+const mails = []; let mailDown = false, uuid = 0, breakOn = null;   // what the fake mail service sent
 const BASE = "https://firestore.googleapis.com/v1/projects/team-leaves-270f6/databases/(default)/documents/";
 const resp = (code, obj) => ({ getResponseCode: () => code, getContentText: () => obj === undefined ? "" : JSON.stringify(obj) });
 let deviceLists = 0;      // how often the whole devices collection was read
 const fetch = (url, opt) => {
   opt = opt || {}; const method = (opt.method || "get").toLowerCase();
+  if (breakOn && breakOn(method, url)) return resp(503, { error: "busy" });
   if (url.endsWith("/documents:runQuery")) {
     const q = JSON.parse(opt.payload).structuredQuery, since = q.where.fieldFilter.value.stringValue;
     const hits = Object.keys(db).filter(k => k.startsWith("devices/") && db[k].testAt && db[k].testAt > since)
@@ -122,7 +124,8 @@ const fetch = (url, opt) => {
   }
   return resp(400, { error: "unexpected " + method + " " + rel });
 };
-const G = { UrlFetchApp: { fetch, fetchAll: reqs => reqs.map(r => fetch(r.url, r)) }, ScriptApp: { getOAuthToken: () => "tok" }, Utilities: { sleep: () => {} },
+const G = { UrlFetchApp: { fetch, fetchAll: reqs => reqs.map(r => fetch(r.url, r)) }, ScriptApp: { getOAuthToken: () => "tok" }, Utilities: { sleep: () => {}, getUuid: () => ("0000000" + (++uuid).toString(16)).slice(-8) + "-aaaa-4bbb-8ccc-0123456789ab" },
+  MailApp: { sendEmail: m => { if (mailDown) throw new Error("Service invoked too many times"); mails.push(m); }, getRemainingDailyQuota: () => 99 },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) }, console: { log: () => {} } };
 vm.createContext(G);
 vm.runInContext(src("logic.js"), G);
@@ -218,6 +221,81 @@ ok(s.some(x => x.token === "TOKEN-NEW-R" && /On leave today/.test(x.title)), "�
 G.UrlFetchApp.fetch = realFetch;
 sent.length = 0; G.runAlerts_({ nowMs: at(2026, 11, 17, 9, 5), dry: true });
 ok(sent.length === 0, "dry run sends nothing");
+
+// ── Part 3: email ──
+ok(L.cleanEmail("  Asha.Rao@Gmail.com ") === "asha.rao@gmail.com", "email: trimmed and lower case");
+ok(["", "asha", "asha@gmail", "a b@c.com", "a@b.com,c@d.com", "a@b.com\nbcc:x@y.com", "<a@b.com>", "a@b.c", null].every(x => L.cleanEmail(x) === ""), "email: incomplete or multiple addresses are refused");
+{
+  for (const k of Object.keys(db)) delete db[k];
+  const mrun = (utc, extra) => { mails.length = 0; sent.length = 0; G.runAlerts_({ nowMs: utc, ...(extra || {}) }); return mails.slice(); };
+  const st = () => JSON.parse(db["meta/alerts"].state);
+  db["teams/A"] = { name: "Alpha <b>", leadId: "L", members: [{ id: "L", name: "Lata Iyer" }, { id: "b", name: "Bilal Khan" }, { id: "c", name: "Chitra <i>Nair" }] };
+  db["teams/B"] = { name: "Beta", leadId: "L2", members: [{ id: "L2", name: "Lata Iyer" }, { id: "b", name: "Bilal Khan" }] };
+  db["teams/C"] = { name: "Gamma", leadId: "Z", members: [{ id: "Z", name: "Zed" }, { id: "b", name: "Bilal Khan" }] };
+  db["teams/A/years/2027"] = { days: { b: { "2027-01-05": "full" }, c: { "2027-01-05": "full" } } };
+  ok(mrun(at(2027, 1, 4, 20, 0)).length === 0 && !db["mailstatus/L"], "email: nobody asked, nothing sent");
+  const ask = (id, o) => { db["mail/" + id] = Object.assign(db["mail/" + id] || {}, o); };
+  ask("L", { to: "Lata@x.com", on: true, rev: "r1" }); ask("L2", { to: "lata@x.com", on: true, rev: "r1" });
+  ask("b", { to: "bilal@x.com", on: true, rev: "r9" });
+  let m = mrun(at(2027, 1, 4, 20, 5));
+  ok(m.length === 1 && m[0].to === "lata@x.com" && /Confirm your email/.test(m[0].subject), "email: one confirmation for one address, though she leads two teams; a non-lead's request is ignored");
+  ok(!/Alpha|Bilal|Chitra/.test(JSON.stringify(m)), "email: the confirmation names no team and no one on leave");
+  ok(db["mailstatus/L"].state === "waiting" && db["mailstatus/L"].rev === "r1" && !JSON.stringify(db["mailstatus/L"]).includes("x.com") && !db["mailstatus/b"], "email: the app is told 'waiting', never the address");
+  const link = /\?mail=([^"&\s]+)/.exec(m[0].body)[1], [ids, code] = link.split(".");
+  ok(ids === "L~L2" && /^[a-f0-9]{16,64}$/.test(code), "email: the link covers both teams: " + link);
+  ok(mrun(at(2027, 1, 5, 9, 2)).length === 0, "email: an unconfirmed address gets no leave details, even at 9 AM");
+  ask("L", { code: "f".repeat(32) }); ok(mrun(at(2027, 1, 5, 9, 7)).length === 0 && db["mailstatus/L"].state === "waiting", "email: a wrong code confirms nothing");
+  ids.split("~").forEach(i => ask(i, { code }));
+  ok(mrun(at(2027, 1, 5, 9, 12)).length === 0 && db["mailstatus/L"].state === "on" && db["mailstatus/L2"].state === "on", "email: confirmed from the link");
+  db["teams/A/years/2027"].days = { b: { "2027-01-06": "full" }, c: { "2027-01-06": "full" } };
+  m = mrun(at(2027, 1, 5, 20, 0));
+  ok(m.length === 1 && m[0].subject === "2 leave updates · Alpha <b>" && /Bilal changed leave/.test(m[0].body), "email: several changes in one run come as one email: " + (m[0] && m[0].subject));
+  ok(!/<b>|<i>/.test(m[0].htmlBody) && m[0].htmlBody.includes("Alpha &lt;b&gt;"), "email: names are shown as text, never as page code");
+  m = mrun(at(2027, 1, 6, 9, 2));
+  ok(m.length === 1 && m[0].to === "lata@x.com" && m[0].subject === "Who's on leave today · Wed 6 Jan" && /On leave today \(2\)\nBilal, Chitra/.test(m[0].body) && /Beta\nEveryone's in today\nNobody's on leave/.test(m[0].body),
+    "email: 9 AM, one email for both teams: " + JSON.stringify(m.map(x => [x.to, x.subject])));
+  ok(!/Gamma/.test(m[0].body), "email: a team she doesn't lead isn't in it");
+  ok(mrun(at(2027, 1, 6, 9, 7)).length === 0, "email: the 9 AM email goes once a day");
+  // Google's mail service down at 9: kept and sent on the next run, once
+  mailDown = true; ok(mrun(at(2027, 1, 7, 9, 2)).length === 0 && st().queue.length === 1, "email: mail service down at 9 AM, the email is kept");
+  mailDown = false; m = mrun(at(2027, 1, 7, 9, 7));
+  ok(m.length === 1 && /Thu 7 Jan/.test(m[0].subject) && st().queue.length === 0, "email: …and sent 5 minutes later");
+  ok(mrun(at(2027, 1, 7, 9, 12)).length === 0, "email: …only once");
+  mailDown = true; mrun(at(2027, 1, 8, 9, 2)); mailDown = false;
+  ok(mrun(at(2027, 1, 8, 21, 30)).length === 0 && st().queue.length === 0, "email: a morning email is never sent 12 hours late");
+  m = mrun(at(2027, 1, 9, 9, 2)); ok(m.length === 0, "email: 2nd Saturday, none");
+  m = mrun(at(2027, 1, 11, 9, 2)); ok(m.length === 1 && m[0].subject === "Everyone's in this week (11–16 Jan)", "email: Monday brings the week ahead: " + (m[0] && m[0].subject));
+  // brief database errors
+  breakOn = (me, u) => me === "get" && /\/mail\//.test(u); m = mrun(at(2027, 1, 12, 9, 2)); breakOn = null;
+  ok(m.length === 1 && m[0].to === "lata@x.com", "email: requests unreadable at 9 AM, the confirmed address still gets its email");
+  { const save = G.saveState_; let n = 0; mailDown = true; G.saveState_ = (s, d) => { if (++n === 2) throw new Error("save failed"); return save(s, d); };
+    ask("L", { testAt: new Date(at(2027, 1, 12, 9, 50)).toISOString() }); mrun(at(2027, 1, 12, 9, 52)); G.saveState_ = save; mailDown = false;
+    m = mrun(at(2027, 1, 12, 9, 57)); ok(n >= 3 && m.length === 1 && /working/.test(m[0].subject), "email: a failed send and a failed save together lose nothing"); }
+  db["teams/E"] = { name: "Eps", leadId: "L4", members: [{ id: "L4", name: "Omar" }] }; ask("L4", { to: "omar@x.com", on: true, rev: "o1" });
+  breakOn = (me, u) => me === "patch" && /mailstatus/.test(u); m = mrun(at(2027, 1, 12, 10, 2)); breakOn = null;
+  ok(m.length === 1 && m[0].to === "omar@x.com" && !db["mailstatus/L4"], "email: status can't be saved, the confirmation link still goes"); mrun(at(2027, 1, 12, 10, 7));
+  ok(db["mailstatus/L4"].state === "waiting" && mails.length === 0, "email: …and the status is saved on the next run"); delete db["teams/E"];
+  // choices, new address, test, stop
+  ask("L", { prefs: { morning: false } }); m = mrun(at(2027, 1, 13, 9, 2));
+  ok(m.length === 1 && m[0].subject === "Everyone's in today · Beta" && !/Alpha/.test(m[0].body), "email: a switched-off choice is respected: " + (m[0] && m[0].subject));
+  ask("L", { prefs: {}, to: "new@x.com", rev: "r2" }); ask("L2", { to: "new@x.com", rev: "r2" }); m = mrun(at(2027, 1, 13, 20, 0));
+  ok(m.length === 1 && m[0].to === "new@x.com" && /Confirm/.test(m[0].subject) && db["mailstatus/L"].state === "waiting", "email: a changed address must be confirmed");
+  m = mrun(at(2027, 1, 14, 9, 2)); ok(m.length === 1 && m[0].to === "lata@x.com", "email: …and the old one keeps working until then");
+  const code2 = st().mail.L.wait.code; ["L", "L2"].forEach(i => ask(i, { code: code2 })); mrun(at(2027, 1, 14, 9, 7));
+  m = mrun(at(2027, 1, 15, 9, 2)); ok(m.length === 1 && m[0].to === "new@x.com", "email: …then only the new one");
+  const now = at(2027, 1, 15, 12, 0); ["L", "L2"].forEach(i => ask(i, { testAt: new Date(now - 60000).toISOString() }));
+  ok(mrun(now).length === 1 && /working/.test(mails[0].subject) && mrun(now + 300000).length === 0, "email: one test email per request");
+  db["teams/D"] = { name: "Delta", leadId: "L3", members: [{ id: "L3", name: "Lata Iyer" }] }; ask("L3", { to: "new@x.com", on: true, rev: "r2" });
+  ok(mrun(at(2027, 1, 15, 13, 0)).length === 0 && db["mailstatus/L3"].state === "on", "email: a new team joins without confirming the same address again");
+  ["L", "L2", "L3"].forEach(i => ask(i, { on: false, rev: "r3" }));
+  ok(mrun(at(2027, 1, 16, 9, 2)).length === 0 && db["mailstatus/L"].state === "off" && !/new@x|lata@x/.test(db["meta/alerts"].state), "email: stopped means stopped, and the address is forgotten");
+  for (let i = 0; i < 6; i++) { ask("L", { to: "who" + i + "@x.com", on: true, rev: "q" + i }); mrun(at(2027, 1, 16, 12, i * 5)); if (i === 2) m = st().mail.L.asked.n; }
+  ok(m === 3 && mails.length === 0, "email: at most 3 confirmation emails a day for one person"); ok(db["mailstatus/L"].state === "later", "email: …and the app is told the next comes tomorrow");
+  const before = db["meta/alerts"].state; mrun(at(2027, 1, 18, 9, 2), { dry: true }); ok(mails.length === 0 && db["meta/alerts"].state === before, "email: a dry run sends and saves nothing");
+  // email trouble never stops the phone alerts
+  db["devices/p"] = { token: "TP", subs: [{ tid: "C", mid: "Z" }] }; const keep = G.readMail_; G.readMail_ = () => { throw new Error("boom"); };
+  mrun(at(2027, 1, 18, 9, 2)); ok(sent.length === 1 && sent[0].token === "TP", "email: a fault in email never stops the phone alerts"); G.readMail_ = keep;
+}
 
 console.log(fails ? `\n${fails} FAILED` : "\nAll passed");
 process.exit(fails ? 1 : 0);

@@ -83,6 +83,28 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
+    // Email alerts. A lead's address, by member id: phones can write it, nobody can
+    // read it back (member ids are public, so a readable address would be too). The
+    // sender emails leave details only to an address confirmed from its own inbox.
+    match /mail/{memberId} {
+      allow create, update: if client()
+        && request.resource.data.keys().hasOnly(['to','on','rev','prefs','code','testAt','updatedAt'])
+        && (!('to' in request.resource.data)
+            || (request.resource.data.to is string && request.resource.data.to.size() < 201))
+        && (!('code' in request.resource.data)
+            || (request.resource.data.code is string && request.resource.data.code.size() < 65))
+        && (!('rev' in request.resource.data)
+            || (request.resource.data.rev is string && request.resource.data.rev.size() < 41))
+        && (!('prefs' in request.resource.data)
+            || (request.resource.data.prefs is map && request.resource.data.prefs.size() < 10));
+      allow read, delete: if false;
+    }
+    // What the app may show about it (waiting, on, off): written by the sender only.
+    match /mailstatus/{memberId} {
+      allow get: if client();
+      allow list, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

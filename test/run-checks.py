@@ -11,6 +11,7 @@ s = open(os.path.join(root, "index.html"), encoding="utf-8").read()
 js = s.split('<script type="module">', 1)[1].split('</script>', 1)[0]
 tmp = tempfile.mkdtemp()
 app = os.path.join(tmp, "app.mjs"); open(app, "w", encoding="utf-8").write(js)
+if "overflow-x:clip}" not in s: sys.exit("FAIL .wrap needs overflow-x:clip, or the list's search box stops staying in view")
 if subprocess.run(["node", "--check", app]).returncode: sys.exit("Syntax error in index.html")
 js = re.sub(r'import[\s\S]*?from "https://[^"]+";\n', '', js).replace('apiKey:            "AIza', 'apiKey:            "PASTE_AIza')
 js = js.split('/* ═══════════════════════════════════════════════════════════\n   ⑩  Boot')[0]
@@ -66,5 +67,21 @@ vchecks = [
 ]
 for c, m in vchecks: print(("ok " if c else "FAIL ") + m)
 missing = missing or [m for c, m in vchecks if not c]
+# Email addresses: writable, never readable; the same test for an address in app and sender.
+mail_rule = rules.split("match /mail/{memberId}", 1)[1].split("\n    }", 1)[0]
+stat_rule = rules.split("match /mailstatus/{memberId}", 1)[1].split("\n    }", 1)[0]
+logic = open(os.path.join(root, "alerts", "apps-script", "logic.js"), encoding="utf-8").read()
+mail_ok = set(re.findall(r"'(\w+)'", mail_rule.split("hasOnly([", 1)[1].split("]", 1)[0]))
+mail_used = {"to", "on", "rev", "prefs", "testAt", "code", "updatedAt"}
+rx = lambda t: re.search(r"<= 200 && (/.+?\$/)\.test", t).group(1)
+mchecks = [
+  ("allow read, delete: if false" in mail_rule and "allow get" not in mail_rule, "email addresses can't be read from the database"),
+  ("allow list, write: if false" in stat_rule, "only the sender writes an email's status"),
+  (mail_used <= mail_ok, "every email field the app writes is allowed by the rules"),
+  (rx(s) == rx(logic), "app and sender use the same test for an email address"),
+  ("script.send_mail" in open(os.path.join(root, "alerts", "apps-script", "appsscript.json")).read(), "the sender has the send-email permission"),
+]
+for c, m in mchecks: print(("ok " if c else "FAIL ") + m)
+missing = missing or [m for c, m in mchecks if not c]
 bad = r.returncode or w.returncode or a.returncode or "FAIL" in (r.stdout + w.stdout + a.stdout) or bool(missing)
 sys.exit(1 if bad else 0)

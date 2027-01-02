@@ -7,6 +7,8 @@ project are in `~/Desktop/AI/BEST_PRACTICES.md`, not here.
 
 | Date | Decision | Why / notes |
 |---|---|---|
+| Jan 2, 2027 | In a big team, the List finds any person at once (search) and can be shown team lead by team lead. | Ankit, from the team's feedback: in a big team a person was hard to find without scrolling the whole list. Claude's choices: from 8 people up, groups worked out from the other teams with nothing to set up, smaller teams unchanged. |
+| Jan 2, 2027 | Leads get their alerts by email too, tried on Ankit's address first, then every lead on his word. | Ankit ("Yes, add email"): web alerts never became reliable and the cause in Chrome wasn't found. Email was recommended over Telegram, WhatsApp (paid) and an Android app. |
 | Jan 2, 2027 | No Android app for now; alerts stay as web alerts. | Ankit ("Not now"), after the January 2 check showed web alerts stopping on more than one Android phone. Don't offer it again unless he raises alerts. |
 | Dec 2, 2026 | No battery-setting changes on Ankit's phone for Team Leaves alerts; he re-checks the next day without changing phone settings. | Ankit: "my overall battery life is more important than alert of this app". Claude noted that Private DNS and Chrome's site notification setting don't affect battery, and that only a "Restricted" battery setting (not the default "Optimized") blocks alerts. |
 | Dec 1, 2026 | Find the cause on Ankit's phone first (a phone check reported on each open, with one database-rules change), then decide on an Android app. | Ankit's choice ("Find your phone's cause first"), after his address was refused again a day after the new key, while another lead's phone kept its address for 8 days. |

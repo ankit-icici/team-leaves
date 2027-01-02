@@ -11,12 +11,13 @@ const NAV={onLine:true}; Object.defineProperty(globalThis,"navigator",{value:NAV
 let snapCb=null, writes=[], tx=[];
 const collection=(...a)=>({path:a.slice(1).join("/")}); const doc=(...a)=>({path:a.slice(1).join("/")});
 const onSnapshot=(ref,a,b)=>{ const cb=typeof a==="function"?a:b; if(ref.path==="teams") snapCb=cb; return ()=>{}; };
-let pend=[]; const setDoc=(ref,data)=>{ writes.push(ref.path); let r; const p=new Promise(x=>r=x); pend.push(r); return p; };
+let onSet=null; let pend=[]; const setDoc=(ref,data)=>{ if(onSet){ writes.push(ref.path); return onSet(ref,data); } writes.push(ref.path); let r; const p=new Promise(x=>r=x); pend.push(r); return p; };
 const runTransaction=async(db,fn)=>{ await fn({get:async ref=>({exists:()=>true,data:()=>({members:[{id:"me1",name:"Old"}]})}), set:(ref,d)=>tx.push([ref.path,d])}); };
 const deleteField=()=>"DEL"; const getDocs=async()=>({forEach(){}}); const getDoc=async()=>({exists:()=>false});
 const initializeApp=()=>{}, getAuth=()=>{}, signInAnonymously=async()=>{}, onAuthStateChanged=()=>{}, initializeFirestore=()=>{}, persistentLocalCache=()=>{}, persistentMultipleTabManager=()=>{};
 
 
+let statusDocs={}; const getDocFromServer=async r=>{ const d=statusDocs[r.path.split("/").pop()]; return {exists:()=>!!d,data:()=>d}; };
 /*__APP__*/
 
 const ok=(c,m)=>{ if(!c){console.log("FAIL",m); process.exitCode=1;} else console.log("ok  ",m); };
@@ -204,3 +205,71 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
   ok(!sameNameElsewhere("Asha Rao"),"someone already on this team isn't offered again");
   teamDoc.leadId="other"; teamDoc.members=[{id:"me1",name:"Lead Person"}];
   ok(!/Add your team's names first/.test(shareSheetHTML()),"a member who isn't the lead can always share"); }
+
+// v42: alerts by email
+{ allTeams=[{id:"tE",name:"Echo",leadId:"me1",members:[{id:"me1",name:"Me"}]}]; known=[]; meId="me1"; tid="tE";
+  teamDoc={name:"Echo",leadId:"me1",members:[{id:"me1",name:"Me"}]}; localStorage.setItem("tl:emailBeta",""); localStorage.setItem("tl:mail","");
+  ok(!/mailTo/.test(alertsSheetHTML()) || EMAIL_FOR_ALL,"on trial: other leads don't see the email box");
+  localStorage.setItem("tl:emailBeta","1");
+  ok(/id="mailTo"/.test(mailBoxHTML()) && /mail-save/.test(mailBoxHTML()),"no email yet: the box asks for an address");
+  localStorage.setItem("tl:mail",JSON.stringify({to:"a<b>@x.com",on:true,rev:"1",state:"waiting"}));
+  ok(/Confirm my email/.test(mailBoxHTML()) && !/a<b>/.test(mailBoxHTML()),"waiting: says to tap the link; the address is shown as text");
+  localStorage.setItem("tl:mail",JSON.stringify({to:"a@x.com",on:true,rev:"1",state:"on"}));
+  ok(mailState()==="on" && /mail-test/.test(mailBoxHTML()) && /mail-off/.test(mailBoxHTML()),"on: test, change and stop are offered");
+  ok(cleanEmail(" A@B.in ")==="a@b.in" && !cleanEmail("a@b") && !cleanEmail("a@b.com x"),"app and sender agree on what an address is");
+  teamDoc.leadId="other"; allTeams[0].leadId="other";
+  ok(mailBoxHTML()==="","not a lead: no email box");
+  localStorage.setItem("tl:mail",""); localStorage.setItem("tl:emailBeta",""); }
+{ localStorage.setItem("tl:emailBeta","1"); localStorage.setItem("tl:mailStop","");
+  db={}; NAV.onLine=true; onSet=async()=>{};
+  allTeams=[{id:"tE",name:"Echo",leadId:"me1",members:[{id:"me1",name:"Mina Das"}]},{id:"tO",name:"Omar Said",leadId:"om",members:[{id:"om",name:"Omar Said"}]}];
+  meId="me1"; tid="tE"; known=[]; localStorage.setItem("tl:left","[]"); teamDoc=allTeams[0];
+  const S=st=>{ statusDocs=st; };
+  const M=o=>localStorage.setItem("tl:mail",o?JSON.stringify(o):""), G=()=>lsJSON("mail"), base={to:"a@x.com",on:true,rev:"m5",state:"on",ids:["me1"],prefs:alertPrefs()};
+  M(base); S({me1:{state:"on",rev:"m4"}}); await checkMail(); ok(G().rev==="m5" && G().to==="a@x.com","an older answer from the sender changes nothing");
+  S({me1:{state:"off",rev:"m6"}}); await checkMail(); ok(!G(),"stopped on another phone: this one shows it too");
+  M(base); S({me1:{state:"on",rev:"m7"}}); await checkMail(); ok(G().rev==="m7" && G().to==="" && G().ids.join()==="me1","changed on another phone: this one follows, without showing a stale address");
+  M(null); localStorage.setItem("tl:mailStop","m9"); S({me1:{state:"on",rev:"m8"}}); await checkMail(); ok(!G(),"just stopped here: the sender's earlier 'on' is ignored");
+  S({me1:{state:"on",rev:"n1"}}); await checkMail(); ok(G() && G().state==="on","set up again later on another phone: shown"); localStorage.setItem("tl:mailStop","");
+  // tapping "I'm Omar" on this phone must not take over Omar's emails
+  localStorage.setItem("tl:me:tO","om"); known=[{id:"tE",name:"Echo"},{id:"tO",name:"Omar Said"}]; localStorage.setItem("tl:me:tE","me1");
+  M(base); writes=[]; S({om:{state:"on",rev:"a1"}}); await syncMail();
+  ok(myLeadIds().includes("om") && !writes.includes("mail/om"),"another lead's email set-up is never overwritten");
+  writes=[]; S({}); await syncMail(); ok(!writes.includes("mail/om"),"…nor claimed when that lead has no email yet");
+  M(null); S({om:{state:"on",rev:"a1"}}); await checkMail(); ok(!G(),"…nor shown as this person's own");
+  writes=[]; await saveMail("a@x.com"); ok(writes.includes("mail/me1") && !writes.includes("mail/om"),"…nor written when this phone sets up its own email: "+writes.join());
+  M(null); localStorage.setItem("tl:mailStop",""); writes=[]; S({me1:{state:"on",rev:"b1"}}); ok(!(await saveMail("b@x.com")) && !writes.length && G().to==="","set up on another phone already: shown first, not overwritten");
+  ok(/Mina Das/.test(mailBoxHTML()),"…and it says whose address it is");
+  M(null); localStorage.setItem("tl:mailSeen","zzzzzz00abc"); ok(newRev()>"zzzzzz00abc","a phone whose clock is behind still makes the later request"); localStorage.setItem("tl:mailSeen","");
+  // opened Alerts once as Omar, then back as herself: Omar's set-up must be out of reach
+  { const S0=teamDoc; S({om:{state:"on",rev:"a1"}}); M(null); localStorage.setItem("tl:mailStop","");
+    meId="om"; tid="tO"; teamDoc=allTeams[1]; await checkMail(); ok(G() && G().ids.join()==="om","as Omar: his set-up shows");
+    meId="me1"; tid="tE"; teamDoc=S0; ok(mailState()==="" && /Send me emails/.test(mailBoxHTML()),"back as herself: her own empty box, not Omar's");
+    writes=[]; await saveMail("a@x.com"); ok(writes.join()==="mail/me1" && G().ids.join()==="me1","…and setting up writes only her own record: "+writes.join()); }
+  // two switches tapped quickly
+  { const sentPrefs=[]; M({...base,prefs:{morning:true,week:true,leads:true}}); S({});
+    localStorage.setItem("tl:alerts",JSON.stringify({morning:false,week:true,leads:true}));
+    onSet=async(r,d)=>{ sentPrefs.push(d.prefs); if(sentPrefs.length===1) localStorage.setItem("tl:alerts",JSON.stringify({morning:false,week:true,leads:false})); };
+    await syncMail(); onSet=null; localStorage.setItem("tl:alerts","");
+    ok(JSON.stringify(sentPrefs)==='[{"morning":false},{"leads":false}]',"two switches tapped quickly both reach the sender, and only those: "+JSON.stringify(sentPrefs)); }
+  localStorage.setItem("tl:mail",""); localStorage.setItem("tl:emailBeta",""); localStorage.setItem("tl:mailSeen",""); localStorage.setItem("tl:mailStop",""); localStorage.setItem("tl:me:tO",""); known=[]; }
+
+// v42: the list in a big team (its search box stays in view: needs `clip`, as `hidden` breaks sticky)
+{ const P=(id,name)=>({id,name}); tid="tB"; meId="boss"; listQ="";
+  teamDoc={name:"Region",leadId:"boss",members:[P("boss","Manisha Goel"),P("a","Asha Rao"),P("v2","Vikram Shah"),P("s2","Sunil"),P("k","Tara"),P("v","Vikram"),P("d","Dinesh"),P("b","Bilal Khan"),P("x","Nobody Yet")]};
+  allTeams=[{id:"tB",name:"Region",leadId:"boss",members:teamDoc.members},
+    {id:"t1",name:"One",leadId:"a",members:[P("a","Asha Rao"),P("k","Tara"),P("v","Vikram")]},
+    {id:"t2",name:"Two",leadId:"s1",members:[P("s1","Sunil Verma"),P("d9","Dinesh K"),P("b","Bilal Khan"),P("k","Tara")]},
+    {id:"t3",name:"Three",leadId:"q",members:[P("q","vikram  shah"),P("zz","Not Here")]},
+    {id:"t4",name:"Four",leadId:"out",members:[P("out","Outside Lead"),P("x","Nobody Yet")]},
+    {id:"t5",name:"Five",leadId:"boss",members:[P("boss","Manisha Goel"),P("x","Nobody Yet")]}];
+  const g=leadGroups(), show=g.groups.map(z=>z.lead.name+":"+z.people.slice(1).map(m=>m.name).join("+")).join(" | ");
+  ok(show==="Asha Rao:Tara+Vikram | Sunil:Bilal Khan+Dinesh+Tara","team leads worked out by id, full name or a one-word name: "+show);
+  ok(g.rest.map(m=>m.name).join()==="Manisha Goel,Nobody Yet,Vikram Shah","everyone else is still listed, nobody is lost: "+g.rest.map(m=>m.name).join());
+  const all=new Set(g.groups.flatMap(z=>z.people.map(m=>m.id)).concat(g.rest.map(m=>m.id))); ok(all.size===teamDoc.members.length,"by team lead shows every person on the team");
+  ok(findPeople("vik").length===2 && findPeople("SHAH vik")[0].id==="v2" && findPeople("khan")[0].id==="b","search by any part of a name, in any order");
+  ok(bigTeam() && /id="pq"/.test(peopleHTML()) && (view="people",chipsHTML()===""),"a big team gets the search box instead of the long row of names");
+  listQ="khan"; openRows.clear(); { const x=bigListHTML(), k=/data-act="prow" data-id="([^"]+)"/.exec(x)[1]; ok(/aria-expanded="true"/.test(x),"a search with few matches opens them"); openRows.add(k); ok(/aria-expanded="false"/.test(bigListHTML()),"…and a tap closes one"); openRows.clear(); }
+  listQ=""; listBy="lead"; openLeads.add("a"); openLeads.add("s2"); openRows.add("a:k"); ok((bigListHTML().match(/prow"><button[^>]*aria-expanded="true"/g)||[]).length===1,"someone under two leads opens only where tapped"); openRows.clear(); openLeads.clear(); listBy="name";
+  listQ='<img src=x>'; ok(!/<img/.test(bigPeopleHTML()) && /No one called/.test(bigListHTML()),"a search with no match says so, as text"); listQ="";
+  teamDoc={name:"Small",leadId:"a",members:teamDoc.members.slice(0,5)}; ok(!/id="pq"/.test(peopleHTML()) && /Whole team/.test(chipsHTML()),"a small team keeps its plain list"); view="calendar"; }

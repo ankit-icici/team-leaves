@@ -160,6 +160,102 @@ function send_(dev, title, body, tag, url, log, dry, retried) {
   }
 }
 
+/* ── Email ──────────────────────────────────────────────────────────────
+   mail/{memberId}        what a lead asked for: {to, on, rev, prefs, code, testAt}. Phones
+                          can write it but never read it, so no address can be seen.
+   mailstatus/{memberId}  what the app may show: {state: waiting|on|off, rev}. No address.
+   state.mail[memberId]   the sender's own record (private). Leave details go only to
+                          an address its owner has confirmed from the emailed link.
+   state.queue            emails waiting to go. Saved before sending, so a failure is
+                          retried on the next run instead of being lost. */
+var MAIL_ASKS_A_DAY = 3, MAIL_KEEP_MS = 12 * 3600000;
+
+/* Run once from the editor after the send-email permission is added: Google then
+   asks the owner to allow it. Sends nothing. */
+function allowEmail() { console.log("Emails left today: " + MailApp.getRemainingDailyQuota()); }
+
+function maskMail_(a) { return String(a).replace(/^(.)[^@]*/, "$1***"); }
+function queueMail_(state, to, m, nowMs) { state.queue.push({ to: to, s: m.subject, t: m.text, h: m.html, at: nowMs, n: 0 }); }
+
+/* The addresses already confirmed, from the sender's own record: used when the
+   requests can't be read, so one brief error never costs the day's emails. */
+function mailKnown_(teams, state) {
+  var out = {};
+  teams.forEach(function (t) {
+    var s = t.lead && t.ids[t.lead] && state.mail[t.lead];
+    if (s && s.to) out[t.lead] = { to: s.to, prefs: s.prefs || {} };
+  });
+  return out;
+}
+
+/* Who gets email now: {memberId: {to, prefs}}. Also handles new addresses,
+   confirmations, "stop" and test requests. */
+function readMail_(teams, state, log, dry, nowMs, day) {
+  var mids = [], out = {}, asks = {}, tests = {};
+  teams.forEach(function (t) { if (t.lead && t.ids[t.lead] && mids.indexOf(t.lead) < 0) mids.push(t.lead); });
+  if (!mids.length) return out;
+  var docs = getDocs_(mids.map(function (m) { return "mail/" + m; }));
+  mids.forEach(function (mid) {
+    var d = docs["mail/" + mid], s = state.mail[mid] || {}, st;
+    if (!d) return;
+    if (d.on === false) { s = { asked: s.asked, stat: s.stat }; st = "off"; }
+    else {
+      var to = cleanEmail(d.to);
+      if (!to) return;
+      if (s.wait && d.code && d.code === s.wait.code) { s.to = s.wait.to; delete s.wait; log.push("Email confirmed: " + maskMail_(s.to)); }
+      if (s.to === to) delete s.wait;
+      else if (mids.some(function (o) { return o !== mid && (state.mail[o] || {}).to === to; })) { s.to = to; delete s.wait; }   // confirmed for another team they lead
+      else if (!s.wait || s.wait.to !== to || s.wait.rev !== d.rev) {
+        var a = s.asked && s.asked.day === day ? s.asked : { day: day, n: 0 };
+        if (a.n < MAIL_ASKS_A_DAY) {
+          var g = asks[to] = asks[to] || { mids: [], code: s.wait && s.wait.to === to ? s.wait.code : Utilities.getUuid().replace(/-/g, "") };
+          g.mids.push(mid); a.n++; s.asked = a; s.wait = { to: to, rev: d.rev, code: g.code };
+        } else log.push("Email: too many confirmation requests today for one person; not sent");
+      }
+      s.prefs = d.prefs || {};
+      st = s.to === to ? "on" : s.wait && s.wait.to === to && s.wait.rev === d.rev ? "waiting" : "later";
+      // while a new address waits to be confirmed, the old one keeps getting alerts
+      if (s.to) out[mid] = { to: s.to, prefs: d.prefs || {} };
+      if (st === "on" && d.testAt && d.testAt !== s.test && nowMs - Date.parse(d.testAt) < 3600000) {
+        s.test = d.testAt;
+        if (!tests[to]) { tests[to] = true; queueMail_(state, to, testMail(APP_URL), nowMs); }
+      }
+    }
+    var mark = st + "|" + (d.rev || "");
+    state.mail[mid] = s;
+    if (s.stat !== mark && !dry) {
+      try { patchDoc_("mailstatus/" + mid, { state: st, rev: d.rev || "" }); s.stat = mark; }
+      catch (e) { log.push("Email status not saved, will retry: " + e); }
+    }
+  });
+  Object.keys(asks).forEach(function (to) {
+    queueMail_(state, to, confirmMail(APP_URL + "?mail=" + asks[to].mids.join("~") + "." + asks[to].code), nowMs);
+  });
+  return out;
+}
+
+function flushMail_(state, log, dry, nowMs) {
+  state.queue = state.queue.filter(function (q) {
+    if (nowMs - q.at < MAIL_KEEP_MS) return true;
+    log.push("Email given up after 12 hours: " + maskMail_(q.to) + " | " + q.s); return false;
+  });
+  if (!state.queue.length) return;
+  if (dry) { state.queue.forEach(function (q) { log.push("  -> email " + maskMail_(q.to) + ": " + q.s); }); return; }
+  saveState_(state, dry);          // on record first: whatever isn't sent now is retried
+  var left = [], all = state.queue.slice();
+  try {
+  while (all.length) {
+    var q = all.shift();
+    try {
+      MailApp.sendEmail({ to: q.to, subject: q.s, body: q.t, htmlBody: q.h, name: "Team Leaves" });
+      log.push("  -> email " + maskMail_(q.to) + ": " + q.s);
+    } catch (e) { q.n++; left.push(q); log.push("  email to " + maskMail_(q.to) + " failed (try " + q.n + "), will retry: " + e); }
+    state.queue = left.concat(all);
+    saveState_(state, dry);        // never the same email twice
+  }
+  } finally { state.queue = left.concat(all); }
+}
+
 /* ── One run ─────────────────────────────────────────────────────────── */
 
 function runAlerts_(opts) {
@@ -171,6 +267,8 @@ function runAlerts_(opts) {
     log = ["Run at " + now.stamp + " IST" + (dry ? " (dry run: nothing is sent or saved)" : "")];
     var state = loadState_();
     state.teams = state.teams || {}; state.tests = state.tests || {};
+    state.mail = state.mail || {}; state.queue = state.queue || [];
+    var nowMs = opts.nowMs || Date.now();
 
     // Teams and their leave, every year document fetched in one go
     var teamDocs = listDocs_("teams").filter(function (x) {
@@ -193,6 +291,14 @@ function runAlerts_(opts) {
       var ids = {}; roster.forEach(function (m) { ids[m.id] = true; });
       return { id: tid, name: t.name || "Team", lead: t.leadId, roster: roster, ids: ids, days: days };
     });
+
+    // Email: who gets it. Its trouble never stops the phone alerts.
+    var mail = {}, mailNews = {};
+    try { mail = readMail_(teams, state, log, dry, nowMs, tk); } catch (e) { mail = mailKnown_(teams, state); log.push("Email requests not read, using the confirmed addresses: " + e); }
+    var toMail = function (box, t, pref, item) {
+      var m = t.lead && t.ids[t.lead] && mail[t.lead];
+      if (m && m.prefs[pref] !== false) (box[m.to] = box[m.to] || []).push(item);
+    };
 
     // What changed since the last run (lead alerts), and is the morning alert due?
     var changes = teams.map(function (t) {
@@ -218,6 +324,7 @@ function runAlerts_(opts) {
         if (mid === t.lead) return;
         var c = changes[i][mid], msg = changeAlert(names[mid], t.name, c.added, c.removed, year);
         log.push(t.name + ": " + msg[0] + " - " + msg[1]);
+        toMail(mailNews, t, "leads", { team: t.name, tid: t.id, msg: msg });
         subscribers(devices, t.id, t.ids, t.lead).forEach(function (dev) {
           var key = dev[0] + "|" + msg[0] + "|" + c.added.join() + "|" + c.removed.join();
           if (!wants(dev[1], "leads") || told[key]) return;   // one alert per phone per change
@@ -232,12 +339,19 @@ function runAlerts_(opts) {
       });
       state.teams[t.id] = { roster: t.roster.map(function (m) { return m.id; }), days: saved };
     });
+    Object.keys(mailNews).forEach(function (to) { queueMail_(state, to, changeMail(mailNews[to], APP_URL), nowMs); });
     if (anyChange) saveState_(state, dry);   // straight away: a later failure must not resend these
 
     // 2. Morning: today, or Monday's week ahead
     if (due) {
-      if (!dry) { state.lastMorning = tk; saveState_(state, dry); }   // before sending: a failure can't repeat it
-      var monday = weekday(today) === 0;
+      var monday = weekday(today) === 0, mailDay = {};
+      teams.forEach(function (t) {
+        var m = mail[t.lead], wk = monday && m && m.prefs.week !== false;
+        toMail(mailDay, t, wk ? "week" : "morning", { team: t.name, tid: t.id, week: wk,
+          msg: wk ? weekAlert(t.roster, t.days, today) : morningAlert(t.name, t.roster, t.days, today) });
+      });
+      Object.keys(mailDay).forEach(function (to) { queueMail_(state, to, morningMail(mailDay[to], today, APP_URL), nowMs); });
+      if (!dry) { state.lastMorning = tk; saveState_(state, dry); }   // before sending: a failure can't repeat it (emails are queued by now)
       log.push("Morning alerts" + (monday ? " (Monday: week ahead)" : ""));
       teams.forEach(function (t) {
         var url = APP_URL + "?t=" + t.id;
@@ -255,6 +369,8 @@ function runAlerts_(opts) {
         });
       });
     }
+
+    try { flushMail_(state, log, dry, nowMs); } catch (e) { log.push("Email sending stopped: " + e); }
 
     // 3. Test alerts asked for in the app within the last hour (older requests are ignored)
     try {

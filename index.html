@@ -34,9 +34,9 @@
   button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   input{font:inherit;color:inherit}
   :focus-visible{outline:2.5px solid var(--o-600);outline-offset:2px;border-radius:6px}
-  .wrap{max-width:560px;margin:0 auto;padding:0 0 130px;overflow-x:hidden}
+  .wrap{max-width:560px;margin:0 auto;padding:0 0 130px;overflow-x:hidden;overflow-x:clip}
 
-  .top{position:sticky;top:0;z-index:30;background:var(--o-500);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 18px;border-radius:0 0 22px 22px;box-shadow:0 6px 22px rgba(227,83,15,.22)}
+  .top{position:relative;z-index:30;background:var(--o-500);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 18px;border-radius:0 0 22px 22px;box-shadow:0 6px 22px rgba(227,83,15,.22)}
   .top-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .brand{display:flex;flex-direction:column;min-width:0}
   .brand h1{margin:0;font-size:19px;font-weight:750;letter-spacing:-.35px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -120,6 +120,33 @@
   .llist .lt + .lt{margin-left:8px}
   .none{font-size:13.5px;color:var(--ink-3);font-style:italic;margin-top:9px}
 
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .finder{position:sticky;top:0;z-index:20;background:var(--paper);padding:12px 16px 8px}
+  .find{display:flex;align-items:center;gap:9px;padding:0 6px 0 13px;border-radius:14px;background:var(--white);border:1px solid var(--line);color:var(--ink-2)}
+  .find:focus-within{border-color:var(--o-500)}
+  .find svg{flex:0 0 auto}
+  .find input{flex:1;min-width:0;border:0;background:none;outline:none;padding:13px 0;font-size:16px;color:var(--ink)}
+  .find input::placeholder{color:var(--ink-2);opacity:1}
+  .find button{flex:0 0 auto;padding:9px 10px;font-size:13px;font-weight:700;color:var(--o-700)}
+  .by{display:flex;gap:7px;margin-top:9px}
+  .by button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--white);font-size:13px;font-weight:650;color:var(--ink-2)}
+  .by button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .find [hidden],.by[hidden]{display:none}
+  .prow{padding:0}
+  .prow .p-top,.lhead{width:100%;text-align:left;padding:12px 14px 12px 16px}
+  .p-mid{flex:1;min-width:0}
+  .p-mid>span{display:block}
+  .p-next{font-size:13.5px;color:var(--ink-2);margin-top:3px;line-height:1.4}
+  .p-next:empty{display:none}
+  .p-next i{font-style:normal;color:var(--ink-3)}
+  .prow .p-sub,.lhead .p-sub{color:var(--ink-2)}
+  .out{color:var(--o-700);font-weight:750}
+  .chev{flex:0 0 auto;color:var(--ink-3);transition:transform .2s cubic-bezier(.22,.9,.28,1)}
+  [aria-expanded="true"]>.chev{transform:rotate(180deg)}
+  .prow .llist,.prow .none{margin:0 16px 10px 60px}
+  .card.lead{margin:10px 16px;overflow:hidden}
+  .lead.open .lhead{border-bottom:1px solid var(--line);background:var(--o-050)}
+  @media (prefers-reduced-motion:reduce){.chev{transition:none}}
   .scrim{position:fixed;inset:0;background:rgba(42,28,20,.42);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
   .scrim.on{opacity:1;pointer-events:auto}
   .sheet{position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--white);border-radius:24px 24px 0 0;padding:0 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(102%);transition:transform .28s cubic-bezier(.22,.9,.28,1);max-height:88vh;overflow-y:auto;max-width:560px;margin:0 auto;box-shadow:0 -10px 40px rgba(42,28,20,.2)}
@@ -186,6 +213,14 @@
   .tog[aria-checked="true"] .sw::after{left:21px}
   .note{font-size:13.5px;color:var(--ink-2);line-height:1.6;margin:0 0 14px}
   .note ol{margin:8px 0 0;padding-left:20px}
+  .chan{border:1px solid var(--line);border-radius:16px;padding:14px 14px 8px;margin:8px 0 18px}
+  .chan h4,.chanh{font-size:15px;font-weight:750;margin:0 0 4px}
+  .chanh{margin:0 0 8px}
+  .chan p{font-size:13.5px;color:var(--ink-2);line-height:1.55;margin:0 0 12px}
+  .mailto{overflow-wrap:anywhere}
+  .err{font-size:13px;line-height:1.45;color:#9F1239;margin-top:6px}
+  .err:empty{display:none}
+  .fld input[aria-invalid="true"]{border-color:#9F1239}
   .pill{display:inline-block;font-size:11px;font-weight:750;letter-spacing:.5px;padding:3px 9px;border-radius:999px;margin-left:6px;vertical-align:2px}
   .pill.on{background:var(--o-500);color:#fff}
   .pill.off{background:var(--line);color:var(--ink-2)}
@@ -318,7 +353,7 @@ let dragging = false;
 const FORMER_CAP = 200;
 /* Bump this together with CACHE in sw.js on every upload — it is the only way
    to tell from a phone which version is actually running. */
-const APP_VERSION = "v41";
+const APP_VERSION = "v42";
 const COLORS = ["#E3530F","#94292E","#B45309","#0F766E","#9A3412","#1D4ED8",
                 "#166534","#BE185D","#6D28D9","#193D6C","#7C2D12","#0E7490"];
 /* Colours saved on people before the move to ICICI Bank colours (v23). Mapped
@@ -550,7 +585,7 @@ function watchAllTeams(){
       }
       adoptMyTeams();
       if(phase === "pick" || phase === "app") render();   // inside a team: lead-only prompts need this list
-      scheduleDeviceSync();
+      scheduleDeviceSync(); syncMail(); openMailIntro();
     },
     err => { net.error = err.code || "unavailable"; render(); }
   );
@@ -569,7 +604,7 @@ function stopAll(){
 function openTeam(id){
   stopAll();
   tid = id;
-  teamDoc = null; yearData = {}; leaves = {}; filter = "all";
+  teamDoc = null; yearData = {}; leaves = {}; filter = "all"; listQ = ""; openRows.clear(); openLeads.clear();
   meId = lsGet("me:"+id);
   lsSet("lastTeam", id);
   phase = "boot"; render();
@@ -598,7 +633,7 @@ function openTeam(id){
         const auto = resolveMeId(id, roster());
         if(auto){ claimMeId(id, auto); toast("You're on "+esc(teamDoc.name)+" — tap dates to mark your leave"); }
       }
-      phase = "app";
+      phase = "app"; setTimeout(openMailIntro, 0);
       const y = new Date().getFullYear();
       watchYear(y); watchYear(y+1);
       render();
@@ -1553,9 +1588,11 @@ function render(){
   if(phase === "boot"){ $body.innerHTML = `<div class="skel">Loading…</div>`; return; }
   if(phase === "pick"){ $body.innerHTML = noTeamHTML(); return; }
   if(!roster().length){ $body.innerHTML = teamsBarHTML() + emptyTeamHTML(); return; }
+  const find = document.activeElement && document.activeElement.id === "pq" ? document.activeElement.selectionStart : -1;
   $body.innerHTML = teamsBarHTML() + segHTML() + chipsHTML()
     + syncWarningHTML() + alertsStoppedCardHTML() + (view === "calendar" ? leadAlertCardHTML() : "") + mismatchHTML()
     + (view === "calendar" ? calendarHTML() : peopleHTML()) + footHTML();
+  if(find >= 0){ const i = document.getElementById("pq"); if(i){ i.focus({ preventScroll:true }); try { i.setSelectionRange(find, find); } catch(e){} } }
   if(openSheet_) refreshSheet();
   maybeAskLeadAlerts();
   checkAlertsStopped();
@@ -1657,6 +1694,7 @@ function segHTML(){
 }
 
 function chipsHTML(){
+  if(view === "people" && bigTeam()) return "";     // the list has its own search
   let h = `<div class="chips"><button class="chip only-text" data-act="filter" data-id="all" aria-pressed="${filter==="all"}">Whole team</button>`;
   for(const m of roster())
     h += `<button class="chip" data-act="filter" data-id="${m.id}" aria-pressed="${filter===m.id}">${avatar(m)}${esc(m.name.split(" ")[0])}</button>`;
@@ -1748,7 +1786,117 @@ function upcomingList(id){
   });
 }
 
+/* ── The list in a big team (v42, January 2, 2027) ──────────────
+   From BIG people up: a search box that stays in view, one short row per person
+   (tap for all their leaves), and A–Z or by team lead. Smaller teams keep the
+   plain list below. */
+const BIG = 8;
+let listQ = "", listBy = lsGet("listBy") === "lead" ? "lead" : "name";
+const openRows = new Set(), openLeads = new Set();
+function bigTeam(){ return roster().length >= BIG; }
+function normName(x){ return String(x || "").trim().replace(/\s+/g, " ").toLowerCase(); }
+/* Who reports to whom, worked out from the other teams: if Tara is on a team led by
+   Omar, and Omar is on this team too, Tara is under Omar here. The same person can
+   have a different id in another team, so: same id, else same full name, else a first
+   name alone that fits exactly one person. Nobody has to set anything up. */
+function leadGroups(){
+  const here = roster(), boss = teamDoc.leadId;
+  const teams = allTeams.filter(t => t.id !== tid && t.leadId && (t.members || []).length);
+  const ids = new Set(here.map(m => m.id));
+  const others = new Map();                       // people elsewhere who aren't here by id
+  for(const t of teams) for(const m of t.members) if(!ids.has(m.id)) others.set(m.id, m);
+  const hereNames = new Set(here.map(m => normName(m.name)));
+  const same = new Map();                         // id elsewhere -> id here
+  for(const m of here){
+    same.set(m.id, m.id);
+    const n = normName(m.name), exact = [...others.values()].filter(o => normName(o.name) === n);
+    if(exact.length){ exact.forEach(o => same.set(o.id, m.id)); continue; }
+    if(n.includes(" ") || teams.some(t => t.members.some(x => x.id === m.id))) continue;
+    const loose = [...new Set([...others.values()].map(o => normName(o.name)))].filter(o => o.startsWith(n + " ") && !hereNames.has(o));
+    if(loose.length === 1) for(const o of others.values()) if(normName(o.name) === loose[0]) same.set(o.id, m.id);
+  }
+  const by = new Map();
+  for(const t of teams){
+    const lead = same.get(t.leadId);
+    if(!lead || lead === boss) continue;
+    const g = by.get(lead) || new Set();
+    for(const m of t.members){ const x = same.get(m.id); if(x && x !== lead && x !== boss) g.add(x); }
+    by.set(lead, g);
+  }
+  const abc = (a, b) => a.name.localeCompare(b.name);
+  const groups = [...by].filter(([, g]) => g.size)
+    .map(([id, g]) => ({ lead:member(id), people:[member(id), ...here.filter(m => g.has(m.id)).sort(abc)] }))
+    .sort((a, b) => abc(a.lead, b.lead));
+  const placed = new Set(groups.flatMap(g => g.people.map(m => m.id)));
+  return { groups, rest:here.filter(m => !placed.has(m.id)).sort(abc) };
+}
+function findPeople(q){
+  const words = normName(q).split(" ").filter(Boolean);
+  const score = m => normName(m.name).startsWith(words[0]) ? 0 : 1;
+  return roster().filter(m => { const n = normName(m.name); return words.every(w => n.includes(w)); })
+    .sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+}
+const CHEV = `<svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+/* `where` keeps the same person's rows apart when they show under two leads;
+   `start` = opened from the start (a search with few matches), and a tap closes it. */
+function personRowHTML(m, under, where, start){
+  const rows = upcomingList(m.id), out = !!daysOf(m.id)[todayKey()], next = rows.find(r => !r.today);
+  const k = where + ":" + m.id, open = openRows.has(k) !== !!start;
+  const sub = [out ? `<b class="out">On leave today</b>` : "In today", under ? esc(under) : ""].filter(Boolean).join(" · ");
+  return `<div class="person prow"><button class="p-top" data-act="prow" data-id="${k}" aria-expanded="${open}">${avatar(m)}
+      <span class="p-mid"><span class="p-name">${esc(m.name)}${m.id===meId ? " · you" : ""}${teamDoc.leadId===m.id ? " ★" : ""}</span>
+      <span class="p-sub">${sub}</span>${open ? "" : `<span class="p-next">${next ? (out ? "Then " : "Next ")+esc(next.label)
+        + (rows.filter(r => !r.today).length > 1 ? ` <i>+${rows.filter(r => !r.today).length - 1} more</i>` : "") : rows.length ? "" : "No leaves coming up"}</span>`}</span>${CHEV}</button>${
+    open ? (rows.length ? `<ul class="llist">${rows.map(r => `<li><span class="ld">${esc(r.label)}</span>${r.today ? `<span class="lt hi">Today</span>` : ""}</li>`).join("")}</ul>`
+                        : `<div class="none">No leaves coming up</div>`) : ""}</div>`;
+}
+function bigListHTML(){
+  const { groups, rest } = leadGroups(), q = listQ.trim();
+  if(q){
+    const hit = findPeople(q);
+    const under = id => groups.filter(g => g.lead.id !== id && g.people.some(m => m.id === id)).map(g => g.lead.name.split(" ")[0]+"'s team").join(", ");
+    if(!hit.length) return `<div class="card"><div class="none" style="padding:18px 16px;margin:0">No one called “${esc(q)}” in ${esc(teamDoc.name)}.</div></div>`;
+    return `<div class="card">${hit.map(m => personRowHTML(m, under(m.id), hit.length <= 3 ? "q3" : "q", hit.length <= 3)).join("")}</div>`;
+  }
+  if(listBy === "lead" && groups.length > 1){
+    const sec = (id, title, people, av) => {
+      const out = people.filter(m => daysOf(m.id)[todayKey()]), open = openLeads.has(id);
+      const who = !out.length ? "Everyone's in today" : out.length <= 2 ? out.map(m => m.name.split(" ")[0]).join(" and ")+" on leave today" : out.length+" on leave today";
+      return `<div class="card lead${open ? " open" : ""}"><button class="p-top lhead" data-act="lgroup" data-id="${id}" aria-expanded="${open}">${av}
+        <span class="p-mid"><span class="p-name">${esc(title)}</span><span class="p-sub">${people.length} ${people.length === 1 ? "person" : "people"} · ${
+          out.length ? `<b class="out">${esc(who)}</b>` : who}</span></span>${CHEV}</button>${open ? people.map(m => personRowHTML(m, m.id === id ? "Team lead" : "", id)).join("") : ""}</div>`;
+    };
+    return groups.map(g => sec(g.lead.id, g.lead.name+"'s team", g.people, avatar(g.lead))).join("")
+      + (rest.length ? sec("rest", "Everyone else", rest, `<span class="av" style="background:var(--ink-3)">${rest.length}</span>`) : "");
+  }
+  return `<div class="card">${roster().slice().sort((a, b) => a.name.localeCompare(b.name)).map(m => personRowHTML(m, "", "all")).join("")}</div>`;
+}
+function bigPeopleHTML(){
+  const byLead = leadGroups().groups.length > 1;
+  return `<div class="finder"><div class="find"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="pq" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Find a person" aria-label="Find a person" value="${esc(listQ)}">
+      <button data-act="pq-x" id="pqx" aria-label="Clear the search"${listQ ? "" : " hidden"}>Clear</button></div>${
+    byLead ? `<div class="by" role="group" aria-label="Show the list"${listQ.trim() ? " hidden" : ""}><button data-act="listby" data-v="name" aria-pressed="${listBy === "name"}">A–Z</button>
+      <button data-act="listby" data-v="lead" aria-pressed="${listBy === "lead"}">By team lead</button></div>` : ""}</div>
+    <div id="pcount" class="vh" role="status"></div><div id="plist">${bigListHTML()}</div>
+    <div class="legend"><span>Upcoming leaves only. Tap a name to see all of them.</span></div>`;
+}
+/* Typing here ends whatever was picked in the calendar, so it doesn't come back. */
+function setListQ(q){
+  listQ = q; filter = "all";
+  for(const k of [...openRows]) if(k.startsWith("q")) openRows.delete(k);
+  redrawList();
+  const n = q.trim() ? findPeople(q).length : -1, c = document.getElementById("pcount");
+  if(c) c.textContent = n < 0 ? "" : n === 1 ? "1 person found" : n + " people found";
+}
+function redrawList(){
+  const l = document.getElementById("plist"); if(l) l.innerHTML = bigListHTML();
+  const x = document.getElementById("pqx"); if(x) x.hidden = !listQ;
+  const b = document.querySelector(".finder .by"); if(b) b.hidden = !!listQ.trim();
+}
+
 function peopleHTML(){
+  if(bigTeam()) return bigPeopleHTML();
   const list = filter === "all" ? roster() : roster().filter(m => m.id === filter);
   let h = `<div class="card">`;
   for(const m of list){
@@ -1847,6 +1995,7 @@ function sheetHTMLFor(x){
   if(x.type === "confirm")    return confirmSheetHTML();
   if(x.type === "alerts")     return alertsSheetHTML();
   if(x.type === "alertask")   return alertAskSheetHTML();
+  if(x.type === "mailok")     return mailOkSheetHTML(x);
   return "";
 }
 
@@ -1930,7 +2079,14 @@ function refreshSheet(){
   if(t === "share"){ showSheet(shareSheetHTML()); return; }
   if(t === "newteam" || t === "editmember" || t === "restore") return;   // never clobber a form or preview
   if(t === "drift"){ showSheet(driftSheetHTML()); return; }
-  if(t === "alerts"){ showSheet(alertsSheetHTML()); return; }
+  if(t === "alerts"){      // keep a half-typed address through a redraw
+    const i = document.getElementById("mailTo"), v = i && i.value, f = i && document.activeElement === i;
+    showSheet(alertsSheetHTML());
+    const j = document.getElementById("mailTo");
+    if(j && i){ j.value = v; if(f) j.focus(); }
+    return;
+  }
+  if(t === "mailok"){ showSheet(mailOkSheetHTML(openSheet_)); return; }
   // the menu follows changes live (e.g. Alerts appears the moment someone is made lead)
   if(t === "account"){ showSheet(accountSheetHTML()); return; }
   if(t === "manage"){
@@ -2233,7 +2389,7 @@ function accountSheetHTML(){
       <button class="btn ${m ? "flat" : "primary"}" data-act="whoami">${m ? "I'm someone else" : "Pick your name"}</button>
       <button class="btn flat" data-act="manage">${iAmLead() ? "Manage team" : "Team members"}</button>
       ${alertsVisible() ? `<button class="btn flat" data-act="alerts">Alerts<span class="pill ${
-        alertsState() === "on" ? "on\">On" : "off\">Off"}</span></button>` : ""}
+        alertsState() === "on" || (mailVisible() && mailState() === "on") ? "on\">On" : "off\">Off"}</span></button>` : ""}
       <button class="btn flat" data-act="pick">Join another team</button>
       <button class="btn flat" data-act="share">Share the app</button>
       <button class="btn flat" data-act="newteam">Create another team</button>
@@ -2311,6 +2467,221 @@ function teamsILead(){
   if(teamDoc && tid && meId && teamDoc.leadId === meId && !out.some(x => x.id === tid))
     out.push({ id:tid, name:teamDoc.name });
   return out.map(x => x.name);
+}
+
+/* ── Alerts by email (v42, January 2, 2027) ─────────────────────
+   Chrome drops some phones' alert registration, so the same alerts can come by
+   email, which nothing on a phone can expire. The app writes what the lead asked
+   for to mail/{their member id}, one per team they lead, and can never read it
+   back: member ids are public, addresses must not be. The sender emails a link to
+   confirm the address, then answers in mailstatus/{member id} (waiting, on, off;
+   no address). `rev` ties an answer to the request it's about. The address shown
+   on screen is this phone's own note of it.
+   EMAIL_FOR_ALL false: only phones that opened the link once with #email see it. */
+const EMAIL_FOR_ALL = false;
+let mailIntro = false;
+function openMailIntro(){
+  if(!mailIntro || phase !== "app" || !mailVisible()) return;
+  mailIntro = false;
+  if(openSheet_ && openSheet_.type === "alerts"){ refreshSheet(); return; }
+  if(!openSheet_ && !rangeMode) navSheet({ type:"alerts" });
+}
+let mailEdit = false, mailTimer = null, mailChecked = 0;
+function mailVisible(){ return (EMAIL_FOR_ALL || lsGet("emailBeta") === "1") && teamsILead().length > 0; }
+function myLeadIds(){
+  const ids = myTargets().targets
+    .filter(x => { const t = allTeams.find(a => a.id === x.tid); return t && t.leadId === x.mid; }).map(x => x.mid);
+  if(teamDoc && meId && teamDoc.leadId === meId) ids.push(meId);
+  return [...new Set(ids)];
+}
+/* "", waiting, or on. */
+function mailState(){ const m = myMail(); return m && m.on ? (m.state === "on" ? "on" : "waiting") : ""; }
+function cleanEmail(x){
+  const e = String(x || "").trim().toLowerCase();
+  return e.length <= 200 && /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[a-z]{2,}$/.test(e) ? e : "";
+}
+/* Always later than any request this phone has seen, even if its clock runs behind
+   the phone that made it: otherwise a "Stop" here could lose to an older "On". */
+function newRev(){
+  const m = myMail(), at = r => parseInt(String(r || "").slice(0, 8), 36) || 0;
+  const t = Math.max(Date.now(), 1 + Math.max(at(m && m.rev), at(lsGet("mailStop")), at(lsGet("mailSeen"))));
+  return t.toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function nameOfId(id){
+  for(const t of (teamDoc ? [teamDoc] : []).concat(allTeams)){ const x = (t.members || []).find(y => y.id === id); if(x) return x.name; }
+  return "";
+}
+function samePerson(a, b){
+  a = normName(a); b = normName(b);
+  return !!a && !!b && (a === b || a.startsWith(b + " ") || b.startsWith(a + " "));
+}
+/* This phone's email note. One picked up from another phone (no address here) counts
+   only while the person on screen is the one it belongs to: opening Alerts as another
+   lead must not leave that lead's emails in this person's hands. */
+function myMail(){
+  const m = lsJSON("mail");
+  if(m && !m.to && m.ids && m.ids.length){
+    const me = mailMine(null);
+    if(me.length && !me.some(id => m.ids.includes(id))) return null;
+  }
+  return m;
+}
+/* Of the leads this phone has tapped as "me", the ids of the one person email is for:
+   whoever it's already set up for, else whoever they are in the team on screen. Someone
+   who once tapped another lead's name must never touch that lead's emails. */
+function mailMine(m){
+  const ids = myLeadIds(), known = (m && m.ids) || [];
+  const like = names => ids.filter(id => known.includes(id) || names.some(n => samePerson(n, nameOfId(id))));
+  if(known.length) return like(known.map(nameOfId));
+  if(ids.includes(meId)) return like([nameOfId(meId)]);
+  const mine = like([nameOfId(meId)]);
+  return mine.length || !ids.length ? mine : like([nameOfId(ids[0])]);
+}
+/* This phone's note: {to, on, rev, state, ids, prefs}. `ids` are the member ids it
+   set email up for; `to` is empty when another phone did. Revs start with the time
+   they were made, so the later of two is the newer request. */
+function keepMail(m){ lsSet("mail", m ? JSON.stringify(m) : ""); }
+/* Resolves only once the server has it. "slow" = still queued, it goes when it can. */
+function writeMail(ids, rec){
+  if(!ids.length) return Promise.reject(new Error("not a lead"));
+  const all = Promise.all(ids.map(id => setDoc(doc(db, "mail", id),
+    Object.assign({ updatedAt:new Date().toISOString() }, rec), { merge:true })));
+  return Promise.race([all, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000))]);
+}
+async function mailStatuses(ids){
+  const out = {};
+  await Promise.all(ids.map(async id => {
+    const x = await getDocFromServer(doc(db, "mailstatus", id));
+    out[id] = x.exists() ? x.data() : null;
+  }));
+  return out;
+}
+/* This person's ids, less any whose email was set up from another phone. */
+async function mailIdsFree(m){
+  const ids = mailMine(m), known = (m && m.ids) || [], rest = ids.filter(id => !known.includes(id));
+  const st = rest.length ? await mailStatuses(rest) : {};
+  return ids.filter(id => known.includes(id) || !st[id] || st[id].state === "off");
+}
+async function saveMail(to){
+  if(!navigator.onLine){ toast("Setting up email needs internet"); return false; }
+  const m = myMail(), prefs = alertPrefs();
+  try {
+    if(!(m && m.on)){       // already set up on another phone? Show that first, never overwrite it unseen
+      const st = await mailStatuses(mailMine(null));
+      if(Object.values(st).some(x => x && x.state !== "off" && x.rev > (lsGet("mailStop") || ""))){
+        await checkMail();
+        if(myMail()){ toast("Email is already set up on another phone"); refreshSheet(); return false; }
+      }
+    }
+    const ids = m && m.on ? await mailIdsFree(m) : mailMine(null), rev = newRev();
+    await writeMail(ids, { to, on:true, rev, prefs });
+    keepMail({ to, on:true, rev, state:"waiting", ids, prefs });
+    mailEdit = false;
+    return true;
+  } catch(e){ toast("Couldn't save your email. Check your connection and try again."); return false; }
+}
+/* Keep the request in step: a switch changed here, or a team they've started leading. */
+let mailSyncing = false;
+async function syncMail(){
+  const m = myMail();
+  if(mailSyncing || !db || !m || !m.on || !m.ids || !navigator.onLine || !mailVisible()) return;
+  const prefs = alertPrefs(), ids = mailMine(m), seen = m.ids.concat(m.skip || []), extra = ids.filter(id => !seen.includes(id));
+  const moved = JSON.stringify(prefs) !== JSON.stringify(m.prefs);
+  if(!moved && !(extra.length && m.to)) return;
+  mailSyncing = true;
+  let saved = false;
+  // only the switches changed here, so choices made on another phone stay as they are
+  const diff = {}; for(const k of Object.keys(prefs)) if(!m.prefs || prefs[k] !== m.prefs[k]) diff[k] = prefs[k];
+  try {
+    const own = m.ids.filter(id => ids.includes(id));
+    if(moved && own.length) await writeMail(own, { prefs:diff });
+    let add = [];
+    if(extra.length && m.to){
+      const free = await mailIdsFree(m);
+      add = extra.filter(id => free.includes(id));
+      if(add.length) await writeMail(add, { to:m.to, on:true, rev:m.rev, prefs });
+    }
+    const now = myMail();
+    if(now && now.rev === m.rev) keepMail(Object.assign({}, now, { prefs, ids:m.ids.concat(add),
+      skip:(m.skip || []).concat(m.to ? extra.filter(id => !add.includes(id)) : []) }));
+    saved = true;
+  } catch(e){} finally { mailSyncing = false; }
+  if(saved && JSON.stringify(alertPrefs()) !== JSON.stringify(prefs)) return syncMail();   // another switch was tapped meanwhile
+}
+async function checkMail(){
+  const ids = mailMine(myMail());
+  if(!mailVisible() || !db || !ids.length) return;
+  mailChecked = Date.now();
+  try {
+    const m0 = myMail(), st = await mailStatuses(m0 && m0.ids ? m0.ids : ids), m = myMail();
+    // the newest answer; one older than this phone's own last request is the sender still catching up
+    const a = Object.values(st).filter(Boolean).sort((x, y) => x.rev < y.rev ? 1 : -1)[0];
+    let next = m;
+    if(a && a.rev > (lsGet("mailSeen") || "")) lsSet("mailSeen", a.rev);
+    if(a && a.rev >= ((m && m.rev) || lsGet("mailStop") || "")){
+      if(a.state === "off") next = null;
+      else if(m && m.rev === a.rev) next = Object.assign({}, m, { state:a.state });
+      else next = { to:"", on:true, rev:a.rev, state:a.state, prefs:alertPrefs(),     // set up on another phone
+                    ids:Object.keys(st).filter(id => st[id] && st[id].rev === a.rev) };
+    }
+    if(JSON.stringify(next || null) !== JSON.stringify(m || null)){
+      keepMail(next);
+      if(next && next.state === "on" && m && m.state !== "on") toast("Email alerts are on");
+      if(openSheet_ && (openSheet_.type === "alerts" || openSheet_.type === "account")) refreshSheet();
+    }
+  } catch(e){}
+  clearTimeout(mailTimer);      // while the lead is looking at "check your inbox", keep looking too
+  if(mailState() === "waiting" && openSheet_ && openSheet_.type === "alerts") mailTimer = setTimeout(checkMail, 15000);
+}
+function mailBoxHTML(){
+  if(!mailVisible()) return "";
+  const m = myMail(), st = mailState(), who = m && m.to ? `<b class="mailto">${esc(m.to)}</b>` : "";
+  const whose = m && !m.to ? esc(nameOfId((m.ids || [])[0]) || "you") : "";
+  let h = `<section class="chan" aria-label="By email"><h4>By email${st === "on" ? `<span class="pill on">On</span>` : ""}</h4>`;
+  if(!st || mailEdit)
+    h += `<p>Works on any phone, even if you never open the app.</p>
+      <div class="fld"><label for="mailTo">Your email address</label>
+        <input id="mailTo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"
+          placeholder="name@gmail.com" maxlength="200" aria-describedby="mailErr"><div id="mailErr" class="err" role="alert"></div></div>
+      <div class="act"><button class="btn primary" data-act="mail-save">Send me emails</button>
+        ${mailEdit ? `<button class="btn flat" data-act="mail-keep">Cancel</button>` : ""}</div>`;
+  else if(m.state === "later")
+    h += `<p>You've asked for the link 3 times today, so the next one goes out tomorrow. An earlier link to the same address still works; check Spam too.</p>
+      <div class="act"><button class="btn flat" data-act="mail-edit">Change address</button>
+        <button class="btn flat" data-act="mail-off">Stop emails</button></div>`;
+  else if(st === "waiting")
+    h += `<p>${who ? `We're emailing ${who} a link.` : `A link was sent to the address set up for <b>${whose}</b> on another phone.`} Tap <b>Confirm my email</b> in it to start.
+        It takes up to 5 minutes; check Spam too.</p>
+      <div class="act"><button class="btn flat" data-act="mail-again">Send the link again</button>
+        <button class="btn flat" data-act="mail-edit">Change address</button>
+        <button class="btn flat" data-act="mail-off">Stop emails</button></div>`;
+  else
+    h += `<p>${who ? `Going to ${who}.` : `Going to the address set up for <b>${whose}</b> on another phone.`}</p>
+      <div class="act"><button class="btn flat" data-act="mail-test">Send me a test email</button>
+        <button class="btn flat" data-act="mail-edit">Change address</button>
+        <button class="btn flat" data-act="mail-off">Stop emails</button></div>`;
+  return h + `</section>`;
+}
+/* The link in the confirmation email: ?mail=<member ids joined by ~>.<code> */
+async function confirmMailLink(v){
+  const m = /^([A-Za-z0-9~_-]{3,400})\.([a-f0-9]{16,64})$/.exec(v || "");
+  if(!m) return;
+  navSheet({ type:"mailok", s:"busy" });
+  const show = x => { if(openSheet_ && openSheet_.type === "mailok"){ openSheet_.s = x; refreshSheet(); } };
+  try {
+    await Promise.race([
+      Promise.all(m[1].split("~").slice(0, 20).map(id =>
+        setDoc(doc(db, "mail", id), { code:m[2], updatedAt:new Date().toISOString() }, { merge:true }))),
+      new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000))]);
+    show("ok");
+  } catch(e){ show("fail"); }
+}
+function mailOkSheetHTML(x){
+  const t = x.s === "ok" ? ["Email confirmed", "Your alerts start within 5 minutes. The next 9 AM email comes on the next working day."]
+    : x.s === "fail" ? ["Couldn't confirm your email", "Check your internet connection, then tap the link in the email again."]
+    : ["Confirming your email…", "This takes a few seconds."];
+  return `<h3>${t[0]}</h3><div class="sub" role="status">${t[1]}</div>
+    <div class="act"><button class="btn ${x.s === "busy" ? "flat" : "primary"}" data-act="close">${x.s === "busy" ? "Close" : "Done"}</button></div>`;
 }
 
 /* Is this phone's push registration on the project's own key? Read from the
@@ -2565,7 +2936,7 @@ function leadAlertsPending(){
   const st = alertsState();
   // lsGet("alertsOn") === "0" means they turned alerts off themselves: that's an answer
   return alertsVisible() && phase === "app" && !!meId && teamsILead().length > 0
-         && (st === "off" || st === "install") && lsGet("alertsOn") !== "0";
+         && (st === "off" || st === "install") && lsGet("alertsOn") !== "0" && !(mailVisible() && mailState());
 }
 let askingAlerts = false;
 function maybeAskLeadAlerts(){
@@ -2665,11 +3036,24 @@ async function fillAlertCheck(){
 
 function alertsSheetHTML(){
   const st = alertsState(), p = alertPrefs(), lead = teamsILead();
-  let h = `<h3>Alerts${st === "on" ? `<span class="pill on">On</span>` : ""}</h3>
+  const byMail = mailVisible();
+  let h = byMail ? `<h3>Alerts</h3><div class="sub">For the teams you lead: ${esc(lead.join(", "))}</div>`
+    : `<h3>Alerts${st === "on" ? `<span class="pill on">On</span>` : ""}</h3>
     <div class="sub">On this phone</div>`;
   if(!lead.length)   // stopped being a lead while this screen was open
     return h + `<div class="note">Alerts are for team leads. You don't lead a team at the moment.</div>
       <div class="act"><button class="btn flat" data-act="close">Done</button></div>`;
+  const row = (k, title, desc) => `<button class="tog" role="switch" aria-checked="${!!p[k]}" data-act="al-tog" data-k="${k}">
+      <span class="tx"><b>${title}</b><span class="d">${desc}</span></span><span class="sw"></span></button>`;
+  const rows = `<div style="margin:0 0 8px">`
+    + row("morning", "Who's on leave today", "9 AM, Monday to Friday and the 1st, 3rd and 5th Saturdays. Says \"Everyone's in\" when nobody is out.")
+    + row("week", "Monday: who's on leave this week", "Comes in place of Monday's morning alert.")
+    + row("leads", "New and cancelled leaves", "In "+esc(lead.join(", "))+", which you lead. Arrives within about 5 minutes.")
+    + `</div>`;
+  if(byMail){
+    h += mailBoxHTML() + `<h4 class="chanh" style="margin:0">What you'll get</h4>` + rows + `<h4 class="chanh">On this phone${st === "on" ? `<span class="pill on">On</span>` : ""}</h4>`;
+    if(Date.now() - mailChecked > 10000) setTimeout(checkMail, 0);
+  }
   if(st === "install")
     return h + `<div class="note">On iPhone, alerts work once Team Leaves is on your Home Screen:
       <ol><li>Open this link in <b>Safari</b>.</li><li>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
@@ -2685,14 +3069,7 @@ function alertsSheetHTML(){
       <li><b>Android, in Chrome:</b> tap the icon left of the web address → Permissions → Notifications → Allow.</li>
       <li><b>iPhone:</b> Settings → Notifications → Team Leaves → Allow Notifications.</li></ol>
       Then come back here and tap Turn on alerts.</div>`;
-  const row = (k, title, desc) => `<button class="tog" role="switch" aria-checked="${!!p[k]}" data-act="al-tog" data-k="${k}">
-      <span class="tx"><b>${title}</b><span class="d">${desc}</span></span><span class="sw"></span></button>`;
-  h += `<div style="margin:0 0 8px">`
-    + row("morning", "Who's on leave today", "9 AM, Monday to Friday and the 1st, 3rd and 5th Saturdays. Says \"Everyone's in\" when nobody is out.")
-    + row("week", "Monday: who's on leave this week", "Comes in place of Monday's morning alert.")
-    + (lead.length ? row("leads", "New and cancelled leaves",
-        "In "+esc(lead.join(", "))+", which you lead. Arrives within about 5 minutes.") : "")
-    + `</div>`;
+  if(!byMail) h += rows;
   if(st === "on" || st === "off"){
     h += `<div class="note" id="alDiag" style="font-size:12.5px;margin:4px 0 12px">Checking this phone…</div>`;
     setTimeout(fillAlertCheck, 0);
@@ -2702,7 +3079,7 @@ function alertsSheetHTML(){
     h += `<button class="btn flat" data-act="al-test">Send me a test alert</button>
           <button class="btn flat" data-act="al-off">Turn off alerts</button>`;
   else
-    h += `<button class="btn primary" data-act="al-on">Turn on alerts</button>`;
+    h += `<button class="btn ${byMail ? "flat" : "primary"}" data-act="al-on">Turn on alerts${byMail ? " on this phone" : ""}</button>`;
   h += `<button class="btn flat" data-act="close">Done</button></div>
     <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0;line-height:1.6">
       Alerts cover the teams you lead: ${esc(lead.join(", "))}. Your choices apply to all of them.</p>`;
@@ -2771,7 +3148,21 @@ document.addEventListener("click", async e => {
     return;
   }
 
-  if(act === "view"){ view = el.getAttribute("data-v"); render(); return; }
+  if(act === "view"){
+    view = el.getAttribute("data-v");
+    // picked someone in the calendar: the big list opens on that person
+    if(view === "people" && bigTeam()) listQ = filter !== "all" && member(filter) ? member(filter).name : "";
+    render(); return;
+  }
+  if(act === "prow" || act === "lgroup"){
+    const set = act === "prow" ? openRows : openLeads, id = el.getAttribute("data-id");
+    if(set.has(id)) set.delete(id); else set.add(id);
+    redrawList();
+    document.querySelector(`[data-act="${act}"][data-id="${id}"]`)?.focus({ preventScroll:true });
+    return;
+  }
+  if(act === "listby"){ listBy = el.getAttribute("data-v"); lsSet("listBy", listBy); render(); return; }
+  if(act === "pq-x"){ const i = document.getElementById("pq"); if(i){ i.value = ""; i.focus(); } setListQ(""); return; }
   if(act === "filter"){ filter = el.getAttribute("data-id"); render(); return; }
   if(act === "team"){
     const id = el.getAttribute("data-id");
@@ -2992,14 +3383,55 @@ document.addEventListener("click", async e => {
     const k = el.getAttribute("data-k"), p = alertPrefs();
     p[k] = !p[k]; saveAlertPrefs(p); refreshSheet();
     if(alertsState() === "on") syncDevice(false);
+    syncMail();
     return;
+  }
+  if(act === "mail-edit"){ mailEdit = true; refreshSheet(); document.getElementById("mailTo")?.focus(); return; }
+  if(act === "mail-keep"){ mailEdit = false; refreshSheet(); return; }
+  if(act === "mail-off"){
+    if(!(await askConfirm({ title:"Stop email alerts?", body:"You won't get leave alerts by email. You can start them again any time.", ok:"Stop emails" }))) return;
+    navBack();
+    const m = myMail(), rev = newRev();
+    const done = () => { lsSet("mailStop", rev); keepMail(null); mailEdit = false; mailChecked = Date.now(); };
+    try {
+      await writeMail((m && m.ids) || mailMine(null), { on:false, rev, to:deleteField(), code:deleteField(), testAt:deleteField() });
+      done(); toast("Email alerts stopped");
+    } catch(e){
+      if(e && e.message === "slow"){ done(); toast("The connection is slow: emails stop as soon as it's back"); }
+      else toast("Couldn't stop the emails. Check your connection and try again.");
+    }
+    refreshSheet(); return;
   }
 });
 
 const ALERT_BUSY_LABEL = { "al-on":"Turning on…", "al-ask-on":"Turning on…", "al-off":"Turning off…",
-                           "al-test":"Sending…", "al-revive":"Turning back on…" };
+                           "al-test":"Sending…", "al-revive":"Turning back on…",
+                           "mail-save":"Saving…", "mail-again":"Sending…", "mail-test":"Sending…" };
 let alertBusy = false;
 async function alertAction(act, el){
+  if(act === "mail-save"){
+    const i = document.getElementById("mailTo"), to = cleanEmail(i && i.value);
+    if(!to){
+      const er = document.getElementById("mailErr");
+      if(er) er.textContent = i && i.value.trim() ? "That address isn't complete. It should look like name@gmail.com." : "Type your email address first.";
+      if(i){ i.setAttribute("aria-invalid", "true"); i.focus(); }
+      return;
+    }
+    if(await saveMail(to)){ refreshSheet(); checkMail(); }   // the box itself says what happens next
+    return;
+  }
+  if(act === "mail-again"){
+    const m = myMail();
+    if(!m || !m.to){ mailEdit = true; refreshSheet(); return; }
+    if(await saveMail(m.to)){ toast("Sending the link again"); refreshSheet(); checkMail(); }
+    return;
+  }
+  if(act === "mail-test"){
+    const m = myMail();
+    try { await writeMail((m && m.ids) || [], { testAt:new Date().toISOString() }); toast("Test email on its way — it arrives within about 5 minutes"); }
+    catch(e){ toast("Couldn't ask for a test. Check your connection."); }
+    return;
+  }
   if(act === "al-on"){ await turnOnAlerts(); return; }
   if(act === "al-ask-on"){
     const fromPopup = !!(openSheet_ && openSheet_.type === "alertask");
@@ -3150,18 +3582,29 @@ document.addEventListener("click", async e => {
 
 
 document.addEventListener("input", e => {
+  if(e.target && e.target.id === "pq"){ setListQ(e.target.value);
+    const gap = document.getElementById("plist").getBoundingClientRect().top - document.querySelector(".finder").getBoundingClientRect().bottom;
+    if(gap < 0) window.scrollBy(0, gap);        // scrolled down the list: show the first match
+    return; }
+  if(e.target && e.target.id === "mailTo"){     // the message goes as soon as they fix it
+    const er = document.getElementById("mailErr"); if(er) er.textContent = "";
+    e.target.removeAttribute("aria-invalid");
+  }
   if(!e.target || e.target.id !== "amName") return;
   const box = document.getElementById("amSug");
   if(box) box.innerHTML = suggestHTML(e.target.value);
 });
 
 document.addEventListener("keydown", e => {
+  if(e.key === "Escape" && e.target && e.target.id === "pq" && listQ){ e.target.value = ""; setListQ(""); return; }
+  if(e.key === "Enter" && e.target && e.target.id === "pq"){ e.target.blur(); return; }     // puts the keyboard away
   if(e.key === "Escape"){ navBack(); return; }
   if(e.key !== "Enter") return;
   const id = e.target && e.target.id;
   if(id === "amName") document.querySelector('[data-act="am-add"]')?.click();
   if(id === "tmRename") document.querySelector('[data-act="tm-rename"]')?.click();
   if(id === "emName") document.querySelector('[data-act="em-save"]')?.click();
+  if(id === "mailTo") document.querySelector('[data-act="mail-save"]')?.click();
   if(id === "ntMe")   document.querySelector('[data-act="nt-create"]')?.click();
 });
 
@@ -3178,8 +3621,17 @@ window.addEventListener("offline", () => { net.online = false; render(); });
 loadKnown();
 // opening the link with #alerts once shows the alerts screen on this phone
 if(location.hash === "#alerts") lsSet("alertsBeta", "1");
+// #email: alerts by email, while on trial; the link opens the Alerts screen, even in an app already open
+if(location.hash === "#email"){ lsSet("emailBeta", "1"); mailIntro = true; }
+window.addEventListener("hashchange", () => {
+  if(location.hash !== "#email") return;
+  lsSet("emailBeta", "1"); mailIntro = true;
+  try { history.replaceState(history.state, "", location.pathname); } catch(e){}
+  openMailIntro();
+});
 // the address is cleaned of #alerts and of an alert's ?t=, so a reload opens the team being viewed
 const openedFor = new URLSearchParams(location.search).get("t");
+let mailLink = new URLSearchParams(location.search).get("mail");
 try { history.replaceState({ tlStack:[] }, "", location.pathname); } catch(e){}
 if(!CONFIGURED){
   phase = "pick"; render();
@@ -3195,6 +3647,7 @@ if(!CONFIGURED){
                 : (last && known.some(t => t.id === last)) ? last : (known[0] ? known[0].id : null);
     if(start) openTeam(start);
     else { phase = "pick"; render(); }
+    if(mailLink){ const v = mailLink; mailLink = null; confirmMailLink(v); }
   });
   signInAnonymously(auth).catch(() => {
     phase = "pick";
