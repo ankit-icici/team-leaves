@@ -21,6 +21,8 @@ let statusDocs={}; const getDocFromServer=async r=>{ const d=statusDocs[r.path.s
 /*__APP__*/
 
 const ok=(c,m)=>{ if(!c){console.log("FAIL",m); process.exitCode=1;} else console.log("ok  ",m); };
+ok(EMAIL_FOR_ALL===true,"email alerts are offered to every lead");
+EMAIL_FOR_ALL=false;   // the older checks cover phone alerts, used where email is not offered; the email ones set it themselves
 const tick=()=>new Promise(r=>setTimeout(r,0));
 let toasts=[]; toast=m=>toasts.push(m);
 let opened=[]; const realOpen=openTeam; openTeam=id=>{opened.push(id); tid=id;};
@@ -217,6 +219,17 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
   localStorage.setItem("tl:mail",JSON.stringify({to:"a@x.com",on:true,rev:"1",state:"on"}));
   ok(mailState()==="on" && /mail-test/.test(mailBoxHTML()) && /mail-off/.test(mailBoxHTML()),"on: test, change and stop are offered");
   ok(cleanEmail(" A@B.in ")==="a@b.in" && !cleanEmail("a@b") && !cleanEmail("a@b.com x"),"app and sender agree on what an address is");
+  const as0=alertsState; alertsState=()=>"on"; fillAlertCheck=async()=>{};   // no background part in these tests
+  ok(!/[Oo]n this phone|al-on|al-off|al-test|alDiag/.test(alertsSheetHTML()) && /What you'll get/.test(alertsSheetHTML()) && /data-act="close"/.test(alertsSheetHTML()),"email offered: nothing about phone alerts on the Alerts screen");
+  alertsStopped=true; ok(alertsStoppedCardHTML()==="","email offered: no phone repair card"); alertsStopped=false;
+  localStorage.setItem("tl:mail",""); localStorage.setItem("tl:alertAsked","1"); localStorage.setItem("tl:alertCardClosed","1"); ok(leadAlertCardHTML()==="" && askedKey()==="mailAsked","asked about phone alerts before: still asked once about email"); localStorage.setItem("tl:mailAsked","1"); localStorage.setItem("tl:mailStop",""); phase="app";
+  mailKnown=""; ok(!leadAlertsPending() && leadAlertCardHTML()==="","not asked before the app knows whether email is already on"); mailKnown="me1";
+  ok(leadAlertsPending() && /email/.test(leadAlertCardHTML()) && /by email\?/.test(alertAskSheetHTML()) && !/phone/.test(alertAskSheetHTML()),"a lead without email is asked about email, not the phone");
+  localStorage.setItem("tl:mailStop","m1"); ok(!leadAlertsPending(),"a lead who stopped emails isn't asked again"); localStorage.setItem("tl:mailStop","");
+  localStorage.setItem("tl:emailBeta",""); ok(EMAIL_FOR_ALL || /al-off/.test(alertsSheetHTML()),"email not offered yet: phone alerts stay as they were"); localStorage.setItem("tl:emailBeta","1");
+  alertsState=as0;
+  localStorage.setItem("tl:emailBeta",""); EMAIL_FOR_ALL=true;
+  ok(/id="mailTo"/.test(alertsSheetHTML()) && leadAlertsPending(),"every lead is offered email, with no special link"); EMAIL_FOR_ALL=false;
   teamDoc.leadId="other"; allTeams[0].leadId="other";
   ok(mailBoxHTML()==="","not a lead: no email box");
   localStorage.setItem("tl:mail",""); localStorage.setItem("tl:emailBeta",""); }
@@ -228,6 +241,23 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
   const M=o=>localStorage.setItem("tl:mail",o?JSON.stringify(o):""), G=()=>lsJSON("mail"), base={to:"a@x.com",on:true,rev:"m5",state:"on",ids:["me1"],prefs:alertPrefs()};
   M(base); S({me1:{state:"on",rev:"m4"}}); await checkMail(); ok(G().rev==="m5" && G().to==="a@x.com","an older answer from the sender changes nothing");
   S({me1:{state:"off",rev:"m6"}}); await checkMail(); ok(!G(),"stopped on another phone: this one shows it too");
+  { const wrote=[]; onSet=async(...x)=>{ wrote.push(JSON.stringify(x)); }; localStorage.setItem("tl:alertsOn","1");
+    M(Object.assign({},base,{state:"waiting"})); S({}); await checkMail(); await deviceChain; ok(lsGet("alertsOn")==="1","phone alerts stay on until email is on");
+    S({me1:{state:"on",rev:"m5"}}); await checkMail(); await deviceChain; ok(lsGet("alertsOn")==="0" && wrote.some(w=>/"off":true/.test(w)),"email on: the phone's own alerts go off: "+wrote.join().slice(0,120));
+    onSet=async()=>{ throw new Error("x"); }; localStorage.setItem("tl:alertsOn","1"); await checkMail(); await deviceChain; ok(lsGet("alertsOn")==="1","couldn't save that: tried again next time");
+    onSet=async()=>{};
+    const T0=allTeams, two=T0.concat([{id:"tX",name:"Xtra",leadId:"mx",members:[{id:"mx",name:"M Das-Roy"}]}]);
+    allTeams=two; known=[{id:"tE",name:"Echo"},{id:"tX",name:"Xtra"}]; localStorage.setItem("tl:me:tE","me1"); localStorage.setItem("tl:me:tX","mx");
+    M(base); localStorage.setItem("tl:alertsOn","1"); S({me1:{state:"on",rev:"m5"}}); mailKnown="";
+    allTeams=[]; await checkMail(); await deviceChain; ok(mailKnown==="" && lsGet("alertsOn")==="1","team list not loaded yet: email isn't checked and phone alerts stay on"); allTeams=two;
+    await checkMail(); await deviceChain;
+    ok(myLeadIds().length===2 && lsGet("alertsOn")==="1","email covers one of two teams they lead: phone alerts stay on");
+    allTeams=T0; known=[]; localStorage.setItem("tl:me:tX",""); localStorage.setItem("tl:me:tE","");
+    M(null); localStorage.setItem("tl:mailStop",""); S({me1:{state:"on",rev:"m6"}}); await checkMail(); await deviceChain;
+    ok(G().to==="" && lsGet("alertsOn")==="1" && /on another phone/.test(mailBoxHTML()),"email set up by someone else's phone: never silences this phone");
+    M(null); S({me1:{state:"on",rev:"m7-set"}}); await checkMail(); await deviceChain;
+    ok(lsGet("alertsOn")==="0" && /already set up for you/.test(mailBoxHTML()) && !/another phone/.test(mailBoxHTML()) && !leadAlertsPending(),"set up by the admin: shown as on, not asked, no double alerts");
+    localStorage.setItem("tl:alertsOn",""); localStorage.setItem("tl:mailSeen",""); }
   M(base); S({me1:{state:"on",rev:"m7"}}); await checkMail(); ok(G().rev==="m7" && G().to==="" && G().ids.join()==="me1","changed on another phone: this one follows, without showing a stale address");
   M(null); localStorage.setItem("tl:mailStop","m9"); S({me1:{state:"on",rev:"m8"}}); await checkMail(); ok(!G(),"just stopped here: the sender's earlier 'on' is ignored");
   S({me1:{state:"on",rev:"n1"}}); await checkMail(); ok(G() && G().state==="on","set up again later on another phone: shown"); localStorage.setItem("tl:mailStop","");

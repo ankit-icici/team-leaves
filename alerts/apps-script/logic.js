@@ -210,9 +210,11 @@ function changeMail(items, appUrl) {
     return { team: x.team, head: x.msg[0], lines: [line.slice(-tail.length) === tail ? line.slice(0, -tail.length) : line] };
   }), "Open Team Leaves", appUrl + (names.length === 1 ? "?t=" + items[0].tid : ""), MAIL_FOOT);
 }
-function firstMail(appUrl) {
+/* by: who set it up, when that was the app's admin and not the lead. */
+function firstMail(appUrl, by) {
   return mailBody("Team Leaves email alerts are on", [{ head: "You'll get your leave alerts here",
-    lines: ["At 9 AM on working days: who's on leave. During the day: new and cancelled leaves, as they happen."] }], "Open Team Leaves", appUrl, MAIL_FOOT);
+    lines: ["At 9 AM on working days: who's on leave. During the day: new and cancelled leaves, as they happen."]
+      .concat(by ? [by + " set this up for you. There is nothing you need to do."] : []) }], "Open Team Leaves", appUrl, MAIL_FOOT);
 }
 function testMail(appUrl) {
   return mailBody("Email alerts are working", [{ head: "Your emails are set up", lines: ["Your leave alerts will arrive like this one."] }], "Open Team Leaves", appUrl, MAIL_FOOT);

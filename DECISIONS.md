@@ -7,6 +7,9 @@ project are in `~/Desktop/AI/BEST_PRACTICES.md`, not here.
 
 | Date | Decision | Why / notes |
 |---|---|---|
+| Jan 2, 2027 | Claude switches email on for the other team leads with addresses Ankit gives; they do nothing and can stop or change it in the app. | Ankit, January 2, 2027. The addresses are kept only in the private database. |
+| Jan 2, 2027 | Email replaces phone alerts; the "On this phone" section goes. | Ankit: "remove \"on this phone\" section since it doesnt work anyways". Phone alerts already on keep coming until a lead's email is on. |
+| Jan 2, 2027 | Email alerts open to all team leads at once, without waiting for the trial. | Ankit ("All team leads"). Claude had suggested waiting for his test email and Monday's 9 AM email. |
 | Jan 2, 2027 | Email alerts need no confirmation: a lead types an address and emails start. | Ankit: "just ask for the email id and star sending emails on that". The confirmation page is also blocked on bank laptops. Accepted risk: a mistyped address gets that lead's emails until it's corrected. |
 | Jan 2, 2027 | Alert emails come from the Firebase owner's Gmail until Ankit makes a new address (address in his private index). The sender name is set in the app's mailer: "Team Leaves". | Ankit first named another Gmail, then agreed its address looks like a scam: "keep the previous id only until i make a new one". A small script of its own does the sending, so the alert sender needs no new permission and the address can be changed without touching it. |
 | Jan 2, 2027 | Only Sundays and the 2nd and 4th Saturdays are shown as days off; the 1st, 3rd and 5th Saturdays look like working days. | Ankit: "only second and fourth saturdays are off". Matches the 9 AM alert days. |

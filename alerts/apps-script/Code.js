@@ -205,6 +205,10 @@ function mailKnown_(teams, state) {
 
 /* Who gets email now: {memberId: {to, prefs}}. Also handles new addresses,
    "stop" and test requests. */
+/* Named in the first email when the admin set it up for a lead (script property, so no
+   name sits in this public code). */
+function adminName_() { return PropertiesService.getScriptProperties().getProperty("adminName") || "The Team Leaves admin"; }
+
 function readMail_(teams, state, log, dry, nowMs, day) {
   var mids = [], out = {}, hello = {}, tests = {};
   teams.forEach(function (t) { if (t.lead && t.ids[t.lead] && mids.indexOf(t.lead) < 0) mids.push(t.lead); });
@@ -223,7 +227,7 @@ function readMail_(teams, state, log, dry, nowMs, day) {
         var a = s.asked && s.asked.day === day ? s.asked : { day: day, n: 0 };
         if (a.n < MAIL_NEW_A_DAY) {
           a.n++; s.asked = a; s.to = to;
-          if (!hello[to]) { hello[to] = true; queueMail_(state, to, firstMail(APP_URL), nowMs); log.push("Email started: " + maskMail_(to)); }
+          if (!hello[to]) { hello[to] = true; queueMail_(state, to, firstMail(APP_URL, /-set$/.test(d.rev || "") ? adminName_() : ""), nowMs); log.push("Email started: " + maskMail_(to)); }
         } else log.push("Email: too many new addresses today for one person; this one starts tomorrow");
       }
       s.prefs = d.prefs || {};
@@ -261,11 +265,11 @@ function flushMail_(state, log, dry, nowMs) {
       mailer_({ id: q.id || (q.id = Utilities.getUuid()), to: q.to, subject: q.s, text: q.t, html: q.h });
       log.push("  -> email " + maskMail_(q.to) + ": " + q.s);
     } catch (e) { q.n++; left.push(q); down = !!e.down; log.push("  email to " + maskMail_(q.to) + " failed (try " + q.n + "), will retry: " + String(e).split(q.to).join(maskMail_(q.to))); }
-    state.queue = left.concat(all);
+    state.queue = all.concat(left);   // one that failed goes to the back: it never holds up the rest
     saveState_(state, dry);        // never the same email twice
     if (down) break;               // the others would fail too: all of them next run
   }
-  } finally { state.queue = left.concat(all); }
+  } finally { state.queue = all.concat(left); }
 }
 
 /* ── One run ─────────────────────────────────────────────────────────── */

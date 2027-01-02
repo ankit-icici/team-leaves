@@ -304,10 +304,19 @@ ok(["", "asha", "asha@gmail", "a b@c.com", "a@b.com,c@d.com", "a@b.com\nbcc:x@y.
     mailerDown = true; mailerCalls = 0; db["devices/tst"] = { token: "TT", testAt: new Date(t - 60000).toISOString() }; mrun(t);
     ok(mailerCalls === 1 && st().queue.length === 3 && sent.some(x => /Alerts are working/.test(x.title)), "email: mailer down: one try, all kept, and the phone test alert still goes"); mailerDown = false; delete db["devices/tst"];
     ok(mrun(t + 300000).length === 3 && st().queue.length === 0, "email: queued without an id, still sent"); }
+  { const t = now + 2400000, s = st(); s.queue = ["bad", "ok1", "ok2"].map(n => ({ to: n + "@x.com", s: "S", t: "T", h: "H", at: t, n: 0 })); db["meta/alerts"].state = JSON.stringify(s);
+    const real = G.mailer_; G.mailer_ = b => { if (/^bad/.test(b.to)) { const e = new Error("no answer"); e.down = true; throw e; } return real(b); };
+    const a1 = mrun(t).length, a2 = mrun(t + 300000).length; G.mailer_ = real;
+    ok(a1 === 0 && a2 === 2 && st().queue.length === 1 && st().queue[0].to === "bad@x.com", "email: one stuck email goes to the back and never holds up the rest");
+    mrun(t + 600000); }
   { const t = now + 600000; ask("L", { testAt: new Date(t - 60000).toISOString() }); loseAnswer = true; const n1 = mrun(t).length, q1 = st().queue.length, n2 = mrun(t + 300000).length;
     ok(n1 === 1 && q1 === 1 && n2 === 0 && st().queue.length === 0, "email: the mailer's answer is lost: tried again, but sent only once"); }
   db["teams/D"] = { name: "Delta", leadId: "L3", members: [{ id: "L3", name: "Lata Iyer" }] }; ask("L3", { to: "new@x.com", on: true, rev: "r2" });
   ok(mrun(at(2027, 1, 15, 13, 0)).length === 0 && db["mailstatus/L3"].state === "on", "email: a new team joins without another first email");
+  { db["teams/E"] = { name: "Echo", leadId: "L4", members: [{ id: "L4", name: "Esha" }] }; ask("L4", { to: "esha@x.com", on: true, rev: "r4-set" });
+    const a = mrun(at(2027, 1, 15, 13, 5)), b = mrun(at(2027, 1, 15, 13, 10));
+    ok(a.length === 1 && a[0].to === "esha@x.com" && /The Team Leaves admin set this up for you/.test(a[0].body) && b.length === 0 && db["mailstatus/L4"].rev === "r4-set", "email: set up by the admin: one first email that says so");
+    delete db["teams/E"]; delete db["mail/L4"]; }
   ["L", "L2", "L3"].forEach(i => ask(i, { on: false, rev: "r3" }));
   ok(mrun(at(2027, 1, 16, 9, 2)).length === 0 && db["mailstatus/L"].state === "off" && !/new@x|lata@x/.test(db["meta/alerts"].state), "email: stopped means stopped, and the address is forgotten");
   for (let i = 0; i < 6; i++) { ask("L", { to: "who" + i + "@x.com", on: true, rev: "q" + i }); mrun(at(2027, 1, 16, 12, i * 5)); if (i === 2) m = st().mail.L.asked.n; }

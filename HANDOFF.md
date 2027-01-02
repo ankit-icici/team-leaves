@@ -302,7 +302,9 @@ say so once and let him decide.
     change to "Turning on…", "Sending…" etc. and ignore repeat taps until done (v33):
     renewing an address takes a few seconds and Ankit tapped the test button several
     times when nothing seemed to happen.
-  - Asking leads (v30): phones only notify after the person taps Allow, so alerts can't
+  - Asking leads about phone alerts (v30; since v47 only where email is not offered, which is
+    nobody: leads are asked about email instead, once, with flags `tl:mailAsked` and
+    `tl:mailCardClosed`, and only after the app has read that email isn't on yet): phones only notify after the person taps Allow, so alerts can't
     be on by default. **Leads only** (Ankit) are asked once, about 1.5 s after their team
     opens: "Get alerts on this phone?" (Turn on alerts / Not now). If they dismiss it, a
     card "Know when your team marks leave" with an orange "Turn on alerts" and ✕ stays at
@@ -316,11 +318,21 @@ say so once and let him decide.
     is hiding Team Leaves alerts (Do Not Disturb, Battery Saver, notification settings).
     A "Show a sample alert" button was removed in v29: it looked like a second test
     button (Ankit).
-- **Alerts by email (v42, on trial).** Chrome drops some phones' alert registration and
+- **Alerts by email (v42; every lead since v47).** Chrome drops some phones' alert registration and
   the cause was never found, so leads can get the same alerts by email, which nothing
-  on a phone can expire. `EMAIL_FOR_ALL = false`: only a phone that opened
-  `…/team-leaves/#email` once sees the box (Alerts → By email). To give it to every
-  lead, set it to `true`, bump the version and release.
+  on a phone can expire. Every lead sees the box (Alerts → By email) and is asked once by a
+  pop-up, then a card. `EMAIL_FOR_ALL = false` would limit it to phones that opened
+  `…/team-leaves/#email` once and bring phone alerts back for the others.
+  - Where the box shows, email replaces phone alerts (v47): the "On this phone" section,
+    the repair cards and the phone wording of the pop-up and card are gone, and the phone's
+    own alerts are switched off once email covers every team they lead (`retirePhoneAlerts`). Until a lead sets
+    up email, phone alerts already on keep coming, so nobody is left with nothing.
+  - **Set up by the admin (v47):** write `mail/{lead's member id}` {to, on:true, rev, prefs, updatedAt}
+    with a `rev` that starts with the time in base 36 and ends in `-set`. The first email then says who
+    set it up (script property `adminName`), and the lead's app shows it as on without asking.
+    Check `mailstatus/{id}` first: leave alone anyone who set up their own or is "off" (they stopped it).
+    Use one identical rev for all of a person's lead ids, set `adminName` before the first one, and watch
+    the sending account for bounced mail: after a wrong address the app still says "On".
   - The lead types an address; the app writes it to `mail/{their member id}` for each
     team they lead. The sender starts at once with a first email that says so. There
     is no confirmation step since v46 (Ankit; bank laptops also block the app's page, so
@@ -576,6 +588,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Jan 2, 2027 | v47 | Email alerts for every lead, replacing phone alerts: no "On this phone" section, no phone pop-up or repair cards. A lead's phone alerts go off once their email is on. |
 | Jan 2, 2027 | v46 | Email alerts start as soon as a lead types an address: the confirmation link is gone. |
 | Jan 2, 2027 | v45 | Only Sundays and the 2nd and 4th Saturdays are shaded as days off, more clearly, with a "Shaded = day off" note. Emails go out through a separate mailer script in the Gmail Ankit chose |
 | Jan 2, 2027 | v44 | The two-week planner is the List in every team, not only the big one |
