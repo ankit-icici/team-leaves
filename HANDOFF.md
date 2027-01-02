@@ -466,6 +466,17 @@ switches the session to "Ask permissions" and approves each command.
    Ankit checked his Pixel the same day: Private DNS Automatic, Chrome notifications
    for web apps on, battery Optimized (all normal). He won't change battery settings
    (decision log). Not yet tried: removing and reinstalling the app.
+   **Check of January 2, 2027 (corrects "specific to Ankit's phone"):** four leads have
+   alerts on, all Android. The other lead's phone failed too: its December 29 alert
+   arrived, December 30's was accepted but never arrived, December 31's was refused,
+   January 1 was skipped; it repaired itself when opened on January 1. Ankit's was
+   refused on December 31 and repaired on January 2. A third lead has two records
+   (made December 1 and 16), accepted every day, but the app hasn't been opened on
+   either since, so arrival is unproven. A fourth turned alerts on on January 2, after
+   the 9 AM run. So web alerts stop on more than one Android phone, even on the
+   project's own key. Ruled out: the other apps on this address removing the
+   registration (none does). Until December 27 their updates did wipe the cache that
+   holds `gotAt`, so a blank `gotAt` from before then proves nothing.
 1. Alerts are on for everyone (`ALERTS_FOR_ALL = true`, v28, November 10, 2026). Each
    person turns them on in the app; Claude gave Ankit a WhatsApp note for the team. To hide the
    screen again (e.g. for a new trial), set it back to `false`: only phones that opened
