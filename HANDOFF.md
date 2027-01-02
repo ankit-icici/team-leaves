@@ -337,16 +337,17 @@ say so once and let him decide.
   - Emails are queued in the sender's private state before sending and retried each run
     for up to 12 hours, so a busy mail service doesn't lose one. Google's free limit is
     100 recipients a day. They are named
-    "Team Leaves" and come from a separate Gmail chosen by Ankit (address in his private
-    index).
-  - That Gmail runs its own small script, `alerts/mailer/` ("Team Leaves mailer", a web
+    "Team Leaves" (set in the mailer, not in Gmail) and for now come from the Firebase
+    owner's Gmail, until Ankit makes a new address (his private index has the current one).
+  - To change the address: put the same mailer in the new account, deploy it, set
+    `mailerUrl` in the sender to its web address and run `mailerCheck`.
+  - The sending Gmail runs a small script of its own, `alerts/mailer/` ("Team Leaves mailer", a web
     app run as that account), which can only send email. The sender posts each email to
     it: script properties `mailerUrl` and `mailerKey` in the sender, `key` (a
     fingerprint) in the mailer. The first `mailerCheck` run in the sender pairs the two;
-    every other caller is refused. The same email asked for twice is sent once. Emails go last in a run, for at most
-    90 seconds, and stop at the first sign the mailer is down, so phone alerts never
-    wait for it. After
-    changing the mailer's code: Deploy → Manage deployments → edit → New version, so
+    every other caller is refused. The same email asked for twice is sent once. Emails
+    go last in a run, for at most 90 seconds, and stop at the first sign the mailer is
+    down, so phone alerts never wait for it. After changing the mailer's code: Deploy → Manage deployments → edit → New version, so
     its web address stays the same. So the sender itself needs no email permission.
 - iPhone: alerts need the app on the Home Screen (iOS 16.4+); the screen explains how.
   Blocked phones get click-by-click steps to allow notifications.

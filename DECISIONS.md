@@ -7,7 +7,7 @@ project are in `~/Desktop/AI/BEST_PRACTICES.md`, not here.
 
 | Date | Decision | Why / notes |
 |---|---|---|
-| Jan 2, 2027 | Alert emails come from a separate Gmail Ankit named (in his private index), not the Firebase owner's. | Ankit asked to change the sender address before any email went out. A second small script in that account does the sending, so the alert sender needs no new permission. |
+| Jan 2, 2027 | Alert emails come from the Firebase owner's Gmail until Ankit makes a new address (address in his private index). The sender name is set in the app's mailer: "Team Leaves". | Ankit first named another Gmail, then agreed its address looks like a scam: "keep the previous id only until i make a new one". A small script of its own does the sending, so the alert sender needs no new permission and the address can be changed without touching it. |
 | Jan 2, 2027 | Only Sundays and the 2nd and 4th Saturdays are shown as days off; the 1st, 3rd and 5th Saturdays look like working days. | Ankit: "only second and fourth saturdays are off". Matches the 9 AM alert days. |
 | Jan 2, 2027 | Every team's List is the two-week planner, small teams too. | Ankit: "each individual team should come in 2 week planner format". The plain list is gone. |
 | Jan 2, 2027 | In the List, By team lead comes first and A–Z second; leave dates show under or beside each name, with no tap per person. A lead's team is a two-week planner, and every marked leave must be easy to match to its date, also for the last name; A–Z is a table of names and dates. | Ankit picked these from three designs shown on real screens ("list is anyways not a very pleasant ui/ux experience"). |
