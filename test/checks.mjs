@@ -213,7 +213,7 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
   localStorage.setItem("tl:emailBeta","1");
   ok(/id="mailTo"/.test(mailBoxHTML()) && /mail-save/.test(mailBoxHTML()),"no email yet: the box asks for an address");
   localStorage.setItem("tl:mail",JSON.stringify({to:"a<b>@x.com",on:true,rev:"1",state:"waiting"}));
-  ok(/Confirm my email/.test(mailBoxHTML()) && !/a<b>/.test(mailBoxHTML()),"waiting: says to tap the link; the address is shown as text");
+  ok(/Starting emails to/.test(mailBoxHTML()) && !/[Cc]onfirm|link/.test(mailBoxHTML()) && !/a<b>/.test(mailBoxHTML()),"waiting: says the first email is on its way, nothing to confirm; the address is shown as text");
   localStorage.setItem("tl:mail",JSON.stringify({to:"a@x.com",on:true,rev:"1",state:"on"}));
   ok(mailState()==="on" && /mail-test/.test(mailBoxHTML()) && /mail-off/.test(mailBoxHTML()),"on: test, change and stop are offered");
   ok(cleanEmail(" A@B.in ")==="a@b.in" && !cleanEmail("a@b") && !cleanEmail("a@b.com x"),"app and sender agree on what an address is");

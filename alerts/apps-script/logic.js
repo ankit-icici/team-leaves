@@ -188,7 +188,7 @@ function mailBody(subject, blocks, button, url, foot) {
     + '<div style="max-width:480px;margin:12px auto 0;font-size:13px;line-height:1.5;color:#6B5A4E;text-align:center;' + font + '">' + escHTML(foot) + "</div></div>";
   return { subject: subject, text: text, html: html };
 }
-var MAIL_FOOT = "You get this because you lead a team in Team Leaves. To stop it, open Team Leaves, tap your name, then Alerts.";
+var MAIL_FOOT = "You get this because you lead a team in Team Leaves. To stop it, open Team Leaves on your phone, tap your name, then Alerts.";
 /* items: [{team, tid, msg:[title, text], week}] for one person */
 function morningMail(items, today, appUrl) {
   var wk = items.filter(function (x) { return x.week; }).length, clear = items.every(function (x) { return /^Everyone's in/.test(x.msg[0]); });
@@ -210,17 +210,16 @@ function changeMail(items, appUrl) {
     return { team: x.team, head: x.msg[0], lines: [line.slice(-tail.length) === tail ? line.slice(0, -tail.length) : line] };
   }), "Open Team Leaves", appUrl + (names.length === 1 ? "?t=" + items[0].tid : ""), MAIL_FOOT);
 }
-function confirmMail(link) {
-  return mailBody("Confirm your email for Team Leaves", [{ head: "Start your leave alerts by email",
-    lines: ["Tap the button to confirm this address. You'll then get who's on leave at 9 AM on working days, and new or cancelled leaves as they happen."] }],
-    "Confirm my email", link, "Didn't ask for this? Ignore it, and nothing more will be sent.");
+function firstMail(appUrl) {
+  return mailBody("Team Leaves email alerts are on", [{ head: "You'll get your leave alerts here",
+    lines: ["At 9 AM on working days: who's on leave. During the day: new and cancelled leaves, as they happen."] }], "Open Team Leaves", appUrl, MAIL_FOOT);
 }
 function testMail(appUrl) {
   return mailBody("Email alerts are working", [{ head: "Your emails are set up", lines: ["Your leave alerts will arrive like this one."] }], "Open Team Leaves", appUrl, MAIL_FOOT);
 }
 
 if (typeof module !== "undefined") module.exports = { cleanEmail: cleanEmail, escHTML: escHTML, morningMail: morningMail,
-  changeMail: changeMail, confirmMail: confirmMail, testMail: testMail, dParse: dParse, dKey: dKey, addDays: addDays, istNow: istNow,
+  changeMail: changeMail, firstMail: firstMail, testMail: testMail, dParse: dParse, dKey: dKey, addDays: addDays, istNow: istNow,
   isWorkingDay: isWorkingDay, stretches: stretches, stretchLabel: stretchLabel, shortNames: shortNames,
   changeAlert: changeAlert, diffTeam: diffTeam, morningAlert: morningAlert, weekAlert: weekAlert,
   wants: wants, liveDevices: liveDevices, subscribers: subscribers };

@@ -372,7 +372,7 @@ let dragging = false;
 const FORMER_CAP = 200;
 /* Bump this together with CACHE in sw.js on every upload — it is the only way
    to tell from a phone which version is actually running. */
-const APP_VERSION = "v45";
+const APP_VERSION = "v46";
 const COLORS = ["#E3530F","#94292E","#B45309","#0F766E","#9A3412","#1D4ED8",
                 "#166534","#BE185D","#6D28D9","#193D6C","#7C2D12","#0E7490"];
 /* Colours saved on people before the move to ICICI Bank colours (v23). Mapped
@@ -2031,7 +2031,6 @@ function sheetHTMLFor(x){
   if(x.type === "confirm")    return confirmSheetHTML();
   if(x.type === "alerts")     return alertsSheetHTML();
   if(x.type === "alertask")   return alertAskSheetHTML();
-  if(x.type === "mailok")     return mailOkSheetHTML(x);
   return "";
 }
 
@@ -2122,7 +2121,6 @@ function refreshSheet(){
     if(j && i){ j.value = v; if(f) j.focus(); }
     return;
   }
-  if(t === "mailok"){ showSheet(mailOkSheetHTML(openSheet_)); return; }
   // the menu follows changes live (e.g. Alerts appears the moment someone is made lead)
   if(t === "account"){ showSheet(accountSheetHTML()); return; }
   if(t === "manage"){
@@ -2509,9 +2507,9 @@ function teamsILead(){
    Chrome drops some phones' alert registration, so the same alerts can come by
    email, which nothing on a phone can expire. The app writes what the lead asked
    for to mail/{their member id}, one per team they lead, and can never read it
-   back: member ids are public, addresses must not be. The sender emails a link to
-   confirm the address, then answers in mailstatus/{member id} (waiting, on, off;
-   no address). `rev` ties an answer to the request it's about. The address shown
+   back: member ids are public, addresses must not be. The sender starts straight away
+   (no confirmation step: Ankit, v46), sends a first email to say so, and answers in
+   mailstatus/{member id} (on, off, later; no address). `rev` ties an answer to the request it's about. The address shown
    on screen is this phone's own note of it.
    EMAIL_FOR_ALL false: only phones that opened the link once with #email see it. */
 const EMAIL_FOR_ALL = false;
@@ -2667,7 +2665,7 @@ async function checkMail(){
       if(openSheet_ && (openSheet_.type === "alerts" || openSheet_.type === "account")) refreshSheet();
     }
   } catch(e){}
-  clearTimeout(mailTimer);      // while the lead is looking at "check your inbox", keep looking too
+  clearTimeout(mailTimer);      // while the lead is looking at "starts within 5 minutes", keep looking too
   if(mailState() === "waiting" && openSheet_ && openSheet_.type === "alerts") mailTimer = setTimeout(checkMail, 15000);
 }
 function mailBoxHTML(){
@@ -2683,14 +2681,13 @@ function mailBoxHTML(){
       <div class="act"><button class="btn primary" data-act="mail-save">Send me emails</button>
         ${mailEdit ? `<button class="btn flat" data-act="mail-keep">Cancel</button>` : ""}</div>`;
   else if(m.state === "later")
-    h += `<p>You've asked for the link 3 times today, so the next one goes out tomorrow. An earlier link to the same address still works; check Spam too.</p>
+    h += `<p>You've set up a new address 3 times today, so this one starts tomorrow.</p>
       <div class="act"><button class="btn flat" data-act="mail-edit">Change address</button>
         <button class="btn flat" data-act="mail-off">Stop emails</button></div>`;
   else if(st === "waiting")
-    h += `<p>${who ? `We're emailing ${who} a link.` : `A link was sent to the address set up for <b>${whose}</b> on another phone.`} Tap <b>Confirm my email</b> in it to start.
-        It takes up to 5 minutes; check Spam too.</p>
-      <div class="act"><button class="btn flat" data-act="mail-again">Send the link again</button>
-        <button class="btn flat" data-act="mail-edit">Change address</button>
+    h += `<p>${who ? `Starting emails to ${who}.` : `Starting emails to the address set up for <b>${whose}</b> on another phone.`}
+        The first one comes within 5 minutes; check Spam or Junk too.</p>
+      <div class="act"><button class="btn flat" data-act="mail-edit">Change address</button>
         <button class="btn flat" data-act="mail-off">Stop emails</button></div>`;
   else
     h += `<p>${who ? `Going to ${who}.` : `Going to the address set up for <b>${whose}</b> on another phone.`}</p>
@@ -2699,28 +2696,6 @@ function mailBoxHTML(){
         <button class="btn flat" data-act="mail-off">Stop emails</button></div>`;
   return h + `</section>`;
 }
-/* The link in the confirmation email: ?mail=<member ids joined by ~>.<code> */
-async function confirmMailLink(v){
-  const m = /^([A-Za-z0-9~_-]{3,400})\.([a-f0-9]{16,64})$/.exec(v || "");
-  if(!m) return;
-  navSheet({ type:"mailok", s:"busy" });
-  const show = x => { if(openSheet_ && openSheet_.type === "mailok"){ openSheet_.s = x; refreshSheet(); } };
-  try {
-    await Promise.race([
-      Promise.all(m[1].split("~").slice(0, 20).map(id =>
-        setDoc(doc(db, "mail", id), { code:m[2], updatedAt:new Date().toISOString() }, { merge:true }))),
-      new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000))]);
-    show("ok");
-  } catch(e){ show("fail"); }
-}
-function mailOkSheetHTML(x){
-  const t = x.s === "ok" ? ["Email confirmed", "Your alerts start within 5 minutes. The next 9 AM email comes on the next working day."]
-    : x.s === "fail" ? ["Couldn't confirm your email", "Check your internet connection, then tap the link in the email again."]
-    : ["Confirming your email…", "This takes a few seconds."];
-  return `<h3>${t[0]}</h3><div class="sub" role="status">${t[1]}</div>
-    <div class="act"><button class="btn ${x.s === "busy" ? "flat" : "primary"}" data-act="close">${x.s === "busy" ? "Close" : "Done"}</button></div>`;
-}
-
 /* Is this phone's push registration on the project's own key? Read from the
    registration itself where the browser says (it outlives anything the app saved);
    with no registration yet, a new one will be made with the project's key. */
@@ -3451,7 +3426,7 @@ document.addEventListener("click", async e => {
 
 const ALERT_BUSY_LABEL = { "al-on":"Turning on…", "al-ask-on":"Turning on…", "al-off":"Turning off…",
                            "al-test":"Sending…", "al-revive":"Turning back on…",
-                           "mail-save":"Saving…", "mail-again":"Sending…", "mail-test":"Sending…" };
+                           "mail-save":"Saving…", "mail-test":"Sending…" };
 let alertBusy = false;
 async function alertAction(act, el){
   if(act === "mail-save"){
@@ -3463,12 +3438,6 @@ async function alertAction(act, el){
       return;
     }
     if(await saveMail(to)){ refreshSheet(); checkMail(); }   // the box itself says what happens next
-    return;
-  }
-  if(act === "mail-again"){
-    const m = myMail();
-    if(!m || !m.to){ mailEdit = true; refreshSheet(); return; }
-    if(await saveMail(m.to)){ toast("Sending the link again"); refreshSheet(); checkMail(); }
     return;
   }
   if(act === "mail-test"){
@@ -3676,7 +3645,6 @@ window.addEventListener("hashchange", () => {
 });
 // the address is cleaned of #alerts and of an alert's ?t=, so a reload opens the team being viewed
 const openedFor = new URLSearchParams(location.search).get("t");
-let mailLink = new URLSearchParams(location.search).get("mail");
 try { history.replaceState({ tlStack:[] }, "", location.pathname); } catch(e){}
 if(!CONFIGURED){
   phase = "pick"; render();
@@ -3692,7 +3660,6 @@ if(!CONFIGURED){
                 : (last && known.some(t => t.id === last)) ? last : (known[0] ? known[0].id : null);
     if(start) openTeam(start);
     else { phase = "pick"; render(); }
-    if(mailLink){ const v = mailLink; mailLink = null; confirmMailLink(v); }
   });
   signInAnonymously(auth).catch(() => {
     phase = "pick";

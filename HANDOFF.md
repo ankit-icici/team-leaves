@@ -80,8 +80,8 @@ devices/{deviceId}          → { token, subs:[{tid, mid}], prefs:{morning, week
                                 platform, updatedAt, off, testAt, dead, deadAt,
                                 seenAt, gotAt, perm,      // phone's own report (v34)
                                 sentAt, sentTok }         // sender: last alert Google accepted
-mail/{memberId}             → { to, on, rev, prefs, code, testAt, updatedAt }  // write-only: nobody can read it back
-mailstatus/{memberId}       → { state: waiting|on|off, rev }   // written by the sender; no address
+mail/{memberId}             → { to, on, rev, prefs, testAt, updatedAt }  // write-only: nobody can read it back
+mailstatus/{memberId}       → { state: on|off|later, rev }   // written by the sender; no address
 meta/alerts                 → { state: JSON text: last run's upcoming dates per team,
                                 lastMorning, tests }          // sender only
 ```
@@ -322,14 +322,15 @@ say so once and let him decide.
   `…/team-leaves/#email` once sees the box (Alerts → By email). To give it to every
   lead, set it to `true`, bump the version and release.
   - The lead types an address; the app writes it to `mail/{their member id}` for each
-    team they lead. The sender emails a link (`?mail=<ids>.<code>`), and only a
-    confirmed address ever gets leave details, so a typo can't send colleagues' names
-    to a stranger. At most 3 confirmation emails a day per person. A changed address
-    takes over once confirmed; the old one works until then. Status reaches the app
+    team they lead. The sender starts at once with a first email that says so. There
+    is no confirmation step since v46 (Ankit; bank laptops also block the app's page, so
+    the emailed link failed). At most 3 new addresses a day per person; after that the
+    next one starts tomorrow and the last one keeps going. The live database rules still
+    allow the old `code` field, and their comment still mentions confirming. Status reaches the app
     through `mailstatus`; `rev` ties it to the request, and the later `rev` wins, so two
     phones of one lead stay in step. A phone never writes to a member id that already has
     email set up elsewhere (tapping another lead's name can't redirect their emails). If
-    the requests can't be read, the sender uses the last confirmed address and choices. Everything takes up to 5
+    the requests can't be read, the sender uses the last known address and choices. Everything takes up to 5
     minutes (the sender's timer).
   - One email per person per run, covering every team they lead: 9 AM on working days,
     Monday's week ahead, and new or cancelled leaves. The switches under "What you'll
@@ -575,6 +576,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Jan 2, 2027 | v46 | Email alerts start as soon as a lead types an address: the confirmation link is gone. |
 | Jan 2, 2027 | v45 | Only Sundays and the 2nd and 4th Saturdays are shaded as days off, more clearly, with a "Shaded = day off" note. Emails go out through a separate mailer script in the Gmail Ankit chose |
 | Jan 2, 2027 | v44 | The two-week planner is the List in every team, not only the big one |
 | Jan 2, 2027 | v43 | List in big teams: By team lead first, as a two-week planner with the date inside every orange box; A–Z and search as a table of names and all their dates. Dates show as soon as a lead's card, A–Z or a search is open |

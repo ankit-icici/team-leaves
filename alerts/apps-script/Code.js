@@ -161,14 +161,14 @@ function send_(dev, title, body, tag, url, log, dry, retried) {
 }
 
 /* ── Email ──────────────────────────────────────────────────────────────
-   mail/{memberId}        what a lead asked for: {to, on, rev, prefs, code, testAt}. Phones
+   mail/{memberId}        what a lead asked for: {to, on, rev, prefs, testAt}. Phones
                           can write it but never read it, so no address can be seen.
-   mailstatus/{memberId}  what the app may show: {state: waiting|on|off, rev}. No address.
-   state.mail[memberId]   the sender's own record (private). Leave details go only to
-                          an address its owner has confirmed from the emailed link.
+   mailstatus/{memberId}  what the app may show: {state: on|off|later, rev}. No address.
+   state.mail[memberId]   the sender's own record (private). A new address starts at once
+                          with a first email saying so (Ankit: no confirmation step).
    state.queue            emails waiting to go. Saved before sending, so a failure is
                           retried on the next run instead of being lost. */
-var MAIL_ASKS_A_DAY = 3, MAIL_KEEP_MS = 12 * 3600000, MAIL_RUN_MS = 90000;
+var MAIL_NEW_A_DAY = 3, MAIL_KEEP_MS = 12 * 3600000, MAIL_RUN_MS = 90000;
 
 /* Emails go out through a second small script (../mailer) in the Gmail account they
    come from, so this one never needs permission to send email. Its web address is the
@@ -192,7 +192,7 @@ function mailerCheck() { console.log("Mailer ready. Emails left today: " + maile
 function maskMail_(a) { return String(a).replace(/^(.)[^@]*/, "$1***"); }
 function queueMail_(state, to, m, nowMs) { state.queue.push({ id: Utilities.getUuid(), to: to, s: m.subject, t: m.text, h: m.html, at: nowMs, n: 0 }); }
 
-/* The addresses already confirmed, from the sender's own record: used when the
+/* The addresses already in use, from the sender's own record: used when the
    requests can't be read, so one brief error never costs the day's emails. */
 function mailKnown_(teams, state) {
   var out = {};
@@ -204,9 +204,9 @@ function mailKnown_(teams, state) {
 }
 
 /* Who gets email now: {memberId: {to, prefs}}. Also handles new addresses,
-   confirmations, "stop" and test requests. */
+   "stop" and test requests. */
 function readMail_(teams, state, log, dry, nowMs, day) {
-  var mids = [], out = {}, asks = {}, tests = {};
+  var mids = [], out = {}, hello = {}, tests = {};
   teams.forEach(function (t) { if (t.lead && t.ids[t.lead] && mids.indexOf(t.lead) < 0) mids.push(t.lead); });
   if (!mids.length) return out;
   var docs = getDocs_(mids.map(function (m) { return "mail/" + m; }));
@@ -217,19 +217,17 @@ function readMail_(teams, state, log, dry, nowMs, day) {
     else {
       var to = cleanEmail(d.to);
       if (!to) return;
-      if (s.wait && d.code && d.code === s.wait.code) { s.to = s.wait.to; delete s.wait; log.push("Email confirmed: " + maskMail_(s.to)); }
-      if (s.to === to) delete s.wait;
-      else if (mids.some(function (o) { return o !== mid && (state.mail[o] || {}).to === to; })) { s.to = to; delete s.wait; }   // confirmed for another team they lead
-      else if (!s.wait || s.wait.to !== to || s.wait.rev !== d.rev) {
+      if (s.wait) { delete s.wait; delete s.asked; }   // left over from the confirmation step (until v45)
+      if (s.to !== to && !hello[to] && mids.some(function (o) { return o !== mid && (state.mail[o] || {}).to === to; })) s.to = to;   // in use for another team they lead
+      if (s.to !== to) {
         var a = s.asked && s.asked.day === day ? s.asked : { day: day, n: 0 };
-        if (a.n < MAIL_ASKS_A_DAY) {
-          var g = asks[to] = asks[to] || { mids: [], code: s.wait && s.wait.to === to ? s.wait.code : Utilities.getUuid().replace(/-/g, "") };
-          g.mids.push(mid); a.n++; s.asked = a; s.wait = { to: to, rev: d.rev, code: g.code };
-        } else log.push("Email: too many confirmation requests today for one person; not sent");
+        if (a.n < MAIL_NEW_A_DAY) {
+          a.n++; s.asked = a; s.to = to;
+          if (!hello[to]) { hello[to] = true; queueMail_(state, to, firstMail(APP_URL), nowMs); log.push("Email started: " + maskMail_(to)); }
+        } else log.push("Email: too many new addresses today for one person; this one starts tomorrow");
       }
       s.prefs = d.prefs || {};
-      st = s.to === to ? "on" : s.wait && s.wait.to === to && s.wait.rev === d.rev ? "waiting" : "later";
-      // while a new address waits to be confirmed, the old one keeps getting alerts
+      st = s.to === to ? "on" : "later";   // until then the old address, if any, keeps getting alerts
       if (s.to) out[mid] = { to: s.to, prefs: d.prefs || {} };
       if (st === "on" && d.testAt && d.testAt !== s.test && nowMs - Date.parse(d.testAt) < 3600000) {
         s.test = d.testAt;
@@ -242,9 +240,6 @@ function readMail_(teams, state, log, dry, nowMs, day) {
       try { patchDoc_("mailstatus/" + mid, { state: st, rev: d.rev || "" }); s.stat = mark; }
       catch (e) { log.push("Email status not saved, will retry: " + e); }
     }
-  });
-  Object.keys(asks).forEach(function (to) {
-    queueMail_(state, to, confirmMail(APP_URL + "?mail=" + asks[to].mids.join("~") + "." + asks[to].code), nowMs);
   });
   return out;
 }
@@ -311,7 +306,7 @@ function runAlerts_(opts) {
 
     // Email: who gets it. Its trouble never stops the phone alerts.
     var mail = {}, mailNews = {};
-    try { mail = readMail_(teams, state, log, dry, nowMs, tk); } catch (e) { mail = mailKnown_(teams, state); log.push("Email requests not read, using the confirmed addresses: " + e); }
+    try { mail = readMail_(teams, state, log, dry, nowMs, tk); } catch (e) { mail = mailKnown_(teams, state); log.push("Email requests not read, using the known addresses: " + e); }
     var toMail = function (box, t, pref, item) {
       var m = t.lead && t.ids[t.lead] && mail[t.lead];
       if (m && m.prefs[pref] !== false) (box[m.to] = box[m.to] || []).push(item);
