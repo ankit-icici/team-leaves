@@ -79,7 +79,8 @@ mchecks = [
   ("allow list, write: if false" in stat_rule, "only the sender writes an email's status"),
   (mail_used <= mail_ok, "every email field the app writes is allowed by the rules"),
   (rx(s) == rx(logic), "app and sender use the same test for an email address"),
-  ("script.send_mail" in open(os.path.join(root, "alerts", "apps-script", "appsscript.json")).read(), "the sender has the send-email permission"),
+  ("script.send_mail" not in open(os.path.join(root, "alerts", "apps-script", "appsscript.json")).read(), "the alert sender has no email permission (only the mailer does)"),
+  (open(os.path.join(root, "alerts", "mailer", "appsscript.json")).read().count("googleapis.com/auth") == 1, "the mailer can only send email"),
 ]
 for c, m in mchecks: print(("ok " if c else "FAIL ") + m)
 missing = missing or [m for c, m in mchecks if not c]

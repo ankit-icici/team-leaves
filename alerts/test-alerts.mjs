@@ -2,6 +2,7 @@
 // (also run by test/run-checks.py). Made-up names only: this repo is public.
 // Part 1 tests the rules in logic.js; part 2 runs the real Code.js against a fake
 // Firestore and a fake Firebase messaging service, run after run.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
@@ -96,6 +97,7 @@ const resp = (code, obj) => ({ getResponseCode: () => code, getContentText: () =
 let deviceLists = 0;      // how often the whole devices collection was read
 const fetch = (url, opt) => {
   opt = opt || {}; const method = (opt.method || "get").toLowerCase();
+  if (url === MAILER) return mailerDown ? (mailerCalls++, resp(502)) : mailerReply(opt.payload);
   if (breakOn && breakOn(method, url)) return resp(503, { error: "busy" });
   if (url.endsWith("/documents:runQuery")) {
     const q = JSON.parse(opt.payload).structuredQuery, since = q.where.fieldFilter.value.stringValue;
@@ -124,8 +126,20 @@ const fetch = (url, opt) => {
   }
   return resp(400, { error: "unexpected " + method + " " + rel });
 };
+// the mailer: its real code, in its own sandbox
+const MAILER = "https://mailer.test/exec"; let mailerCalls = 0, mailerDown = false, loseAnswer = false;
+function props(o) { const api = { getProperty: k => k in o ? o[k] : null, setProperty: (k, v) => { o[k] = v; }, all: o }; return { getScriptProperties: () => api }; }
+const cached = {};
+const M = { PropertiesService: props({}), LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  CacheService: { getScriptCache: () => ({ get: k => cached[k] || null, put: (k, v) => { cached[k] = v; } }) },
+  Utilities: { DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, s) => createHash("sha256").update(s).digest(), base64Encode: b => b.toString("base64") },
+  ContentService: { MimeType: { JSON: 1 }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
+  MailApp: { sendEmail: m => { if (mailDown) throw new Error("Service invoked too many times"); mails.push(m); }, getRemainingDailyQuota: () => 99 } };
+vm.createContext(M); vm.runInContext(fs.readFileSync(new URL("./mailer/Code.js", import.meta.url), "utf8"), M);
+const mailerPost = o => JSON.parse(M.doPost({ postData: { contents: typeof o === "string" ? o : JSON.stringify(o) } }).t);
+const mailerReply = p => { const a = mailerPost(p); if (loseAnswer) { loseAnswer = false; return resp(500); } return resp(200, a); };
 const G = { UrlFetchApp: { fetch, fetchAll: reqs => reqs.map(r => fetch(r.url, r)) }, ScriptApp: { getOAuthToken: () => "tok" }, Utilities: { sleep: () => {}, getUuid: () => ("0000000" + (++uuid).toString(16)).slice(-8) + "-aaaa-4bbb-8ccc-0123456789ab" },
-  MailApp: { sendEmail: m => { if (mailDown) throw new Error("Service invoked too many times"); mails.push(m); }, getRemainingDailyQuota: () => 99 },
+  PropertiesService: props({ mailerUrl: MAILER }),
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) }, console: { log: () => {} } };
 vm.createContext(G);
 vm.runInContext(src("logic.js"), G);
@@ -227,6 +241,11 @@ ok(L.cleanEmail("  Asha.Rao@Gmail.com ") === "asha.rao@gmail.com", "email: trimm
 ok(["", "asha", "asha@gmail", "a b@c.com", "a@b.com,c@d.com", "a@b.com\nbcc:x@y.com", "<a@b.com>", "a@b.c", null].every(x => L.cleanEmail(x) === ""), "email: incomplete or multiple addresses are refused");
 {
   for (const k of Object.keys(db)) delete db[k];
+  { const key = () => G.PropertiesService.getScriptProperties().getProperty("mailerKey");
+    ok(!mailerPost({ key: "x".repeat(64), id: "1", to: "a@x.com", subject: "s" }).ok && !M.PropertiesService.getScriptProperties().getProperty("key") && !mails.length, "mailer: an email can't be sent before it's paired");
+    G.mailerCheck(); ok(key().length === 64 && M.PropertiesService.getScriptProperties().getProperty("key") && !JSON.stringify(M.PropertiesService.getScriptProperties().all).includes(key()), "mailer: pairs with the sender, keeping only a fingerprint of the key");
+    const was = JSON.stringify(M.PropertiesService.getScriptProperties().all);
+    ok([{ key: "x".repeat(64), hello: true }, { key: "x".repeat(64), id: "1", to: "a@x.com", subject: "s" }, { id: "1", to: "a@x.com", subject: "s" }, "nonsense"].every(b => !mailerPost(b).ok) && !mails.length && JSON.stringify(M.PropertiesService.getScriptProperties().all) === was, "mailer: anyone else is refused, and can't pair over it"); }
   const mrun = (utc, extra) => { mails.length = 0; sent.length = 0; G.runAlerts_({ nowMs: utc, ...(extra || {}) }); return mails.slice(); };
   const st = () => JSON.parse(db["meta/alerts"].state);
   db["teams/A"] = { name: "Alpha <b>", leadId: "L", members: [{ id: "L", name: "Lata Iyer" }, { id: "b", name: "Bilal Khan" }, { id: "c", name: "Chitra <i>Nair" }] };
@@ -258,7 +277,7 @@ ok(["", "asha", "asha@gmail", "a b@c.com", "a@b.com,c@d.com", "a@b.com\nbcc:x@y.
   ok(mrun(at(2027, 1, 6, 9, 7)).length === 0, "email: the 9 AM email goes once a day");
   // Google's mail service down at 9: kept and sent on the next run, once
   mailDown = true; ok(mrun(at(2027, 1, 7, 9, 2)).length === 0 && st().queue.length === 1, "email: mail service down at 9 AM, the email is kept");
-  mailDown = false; m = mrun(at(2027, 1, 7, 9, 7));
+  mailDown = false; mailerDown = true; ok(mrun(at(2027, 1, 7, 9, 4)).length === 0 && st().queue.length === 1, "email: mailer can't be reached, the email is kept"); mailerDown = false; m = mrun(at(2027, 1, 7, 9, 7));
   ok(m.length === 1 && /Thu 7 Jan/.test(m[0].subject) && st().queue.length === 0, "email: …and sent 5 minutes later");
   ok(mrun(at(2027, 1, 7, 9, 12)).length === 0, "email: …only once");
   mailDown = true; mrun(at(2027, 1, 8, 9, 2)); mailDown = false;
@@ -285,6 +304,12 @@ ok(["", "asha", "asha@gmail", "a b@c.com", "a@b.com,c@d.com", "a@b.com\nbcc:x@y.
   m = mrun(at(2027, 1, 15, 9, 2)); ok(m.length === 1 && m[0].to === "new@x.com", "email: …then only the new one");
   const now = at(2027, 1, 15, 12, 0); ["L", "L2"].forEach(i => ask(i, { testAt: new Date(now - 60000).toISOString() }));
   ok(mrun(now).length === 1 && /working/.test(mails[0].subject) && mrun(now + 300000).length === 0, "email: one test email per request");
+  { const t = now + 1200000, s = st(); s.queue = [1, 2, 3].map(n => ({ to: "p" + n + "@x.com", s: "S", t: "T", h: "H", at: t, n: 0 })); db["meta/alerts"].state = JSON.stringify(s);
+    mailerDown = true; mailerCalls = 0; db["devices/tst"] = { token: "TT", testAt: new Date(t - 60000).toISOString() }; mrun(t);
+    ok(mailerCalls === 1 && st().queue.length === 3 && sent.some(x => /Alerts are working/.test(x.title)), "email: mailer down: one try, all kept, and the phone test alert still goes"); mailerDown = false; delete db["devices/tst"];
+    ok(mrun(t + 300000).length === 3 && st().queue.length === 0, "email: queued without an id, still sent"); }
+  { const t = now + 600000; ask("L", { testAt: new Date(t - 60000).toISOString() }); loseAnswer = true; const n1 = mrun(t).length, q1 = st().queue.length, n2 = mrun(t + 300000).length;
+    ok(n1 === 1 && q1 === 1 && n2 === 0 && st().queue.length === 0, "email: the mailer's answer is lost: tried again, but sent only once"); }
   db["teams/D"] = { name: "Delta", leadId: "L3", members: [{ id: "L3", name: "Lata Iyer" }] }; ask("L3", { to: "new@x.com", on: true, rev: "r2" });
   ok(mrun(at(2027, 1, 15, 13, 0)).length === 0 && db["mailstatus/L3"].state === "on", "email: a new team joins without confirming the same address again");
   ["L", "L2", "L3"].forEach(i => ask(i, { on: false, rev: "r3" }));

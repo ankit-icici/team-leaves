@@ -2,7 +2,7 @@
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
 first, then this file, then `DECISIONS.md`. Last brought up to date: January 2, 2027,
-for app version **v44**.
+for app version **v45**.
 
 ---
 
@@ -25,6 +25,7 @@ sees who's out. It is **not** an approval system, only visibility.
 | File | What it is |
 |---|---|
 | `index.html` | The whole app: inline CSS plus one ES module. About 3,000 lines. |
+| `alerts/mailer/` | The small script that sends the emails, run in the Gmail account they come from (section 6, Alerts). |
 | `alerts/apps-script/` | The alert sender, run by Google Apps Script (section 6, Alerts): `logic.js`, `Code.js`, `appsscript.json`. |
 | `alerts/test-alerts.mjs` | The sender's checks, including whole runs against a fake database. |
 | `mulish.woff2`, `mulish-OFL.txt` | Mulish, the ICICI Bank typeface: the brand master (`~/Desktop/ICICI Brand/03 Font - Mulish/`) cut down to Latin characters (29 KB), and its free licence. |
@@ -141,7 +142,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v44)
+## 6. What the app does today (v45)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -181,6 +182,9 @@ say so once and let him decide.
   A group shows only people who are on the team being viewed.
 
 **Marking leave**
+- Days off are shaded in the Calendar and the List: Sundays and the 2nd and 4th Saturdays
+  (`isDayOff()`; the sender's `isWorkingDay()` has the same rule). Leave can still be
+  marked on any date.
 - Calendar tab: tap a future date to mark or unmark it, instantly, no confirmation.
 - Press and hold a date: who's out that day (a cell fits only two initials, or one
   initial plus "+N").
@@ -332,10 +336,18 @@ say so once and let him decide.
     get" apply to both phone and email. Wording and layout: `logic.js`.
   - Emails are queued in the sender's private state before sending and retried each run
     for up to 12 hours, so a busy mail service doesn't lose one. Google's free limit is
-    100 recipients a day. They come from the owner's Gmail, named "Team Leaves".
-  - Needs the `script.send_mail` permission: after adding a permission to
-    `appsscript.json`, run `allowEmail` once in the editor as the owner and allow it.
-    Until then every run fails, phone alerts included.
+    100 recipients a day. They are named
+    "Team Leaves" and come from a separate Gmail chosen by Ankit (address in his private
+    index).
+  - That Gmail runs its own small script, `alerts/mailer/` ("Team Leaves mailer", a web
+    app run as that account), which can only send email. The sender posts each email to
+    it: script properties `mailerUrl` and `mailerKey` in the sender, `key` (a
+    fingerprint) in the mailer. The first `mailerCheck` run in the sender pairs the two;
+    every other caller is refused. The same email asked for twice is sent once. Emails go last in a run, for at most
+    90 seconds, and stop at the first sign the mailer is down, so phone alerts never
+    wait for it. After
+    changing the mailer's code: Deploy → Manage deployments → edit → New version, so
+    its web address stays the same. So the sender itself needs no email permission.
 - iPhone: alerts need the app on the Home Screen (iOS 16.4+); the screen explains how.
   Blocked phones get click-by-click steps to allow notifications.
 - How it works: the app gets a push token from Firebase Cloud Messaging (default key,
@@ -562,6 +574,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Jan 2, 2027 | v45 | Only Sundays and the 2nd and 4th Saturdays are shaded as days off, more clearly, with a "Shaded = day off" note. Emails go out through a separate mailer script in the Gmail Ankit chose |
 | Jan 2, 2027 | v44 | The two-week planner is the List in every team, not only the big one |
 | Jan 2, 2027 | v43 | List in big teams: By team lead first, as a two-week planner with the date inside every orange box; A–Z and search as a table of names and all their dates. Dates show as soon as a lead's card, A–Z or a search is open |
 | Jan 2, 2027 | v42 | Alerts by email for team leads, on trial (only phones that opened the link with `#email`). Sender: confirmed addresses only, one email per lead per run, queued and retried. List in teams of 8 or more: pinned search, short rows, A–Z or by team lead |

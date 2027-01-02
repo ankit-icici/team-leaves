@@ -168,14 +168,29 @@ function send_(dev, title, body, tag, url, log, dry, retried) {
                           an address its owner has confirmed from the emailed link.
    state.queue            emails waiting to go. Saved before sending, so a failure is
                           retried on the next run instead of being lost. */
-var MAIL_ASKS_A_DAY = 3, MAIL_KEEP_MS = 12 * 3600000;
+var MAIL_ASKS_A_DAY = 3, MAIL_KEEP_MS = 12 * 3600000, MAIL_RUN_MS = 90000;
 
-/* Run once from the editor after the send-email permission is added: Google then
-   asks the owner to allow it. Sends nothing. */
-function allowEmail() { console.log("Emails left today: " + MailApp.getRemainingDailyQuota()); }
+/* Emails go out through a second small script (../mailer) in the Gmail account they
+   come from, so this one never needs permission to send email. Its web address is the
+   script property "mailerUrl"; the key is made here and never leaves the two scripts. */
+function mailer_(body) {
+  var p = PropertiesService.getScriptProperties(), url = p.getProperty("mailerUrl"), key = p.getProperty("mailerKey");
+  if (!url) throw new Error("the mailer isn't set up");
+  if (!key) { key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ""); p.setProperty("mailerKey", key); }
+  body.key = key;
+  var r, j = {};
+  try { r = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true }); }
+  catch (e) { throw down_("the mailer can't be reached"); }
+  try { j = JSON.parse(r.getContentText()); } catch (e) { throw down_("the mailer gave no answer: HTTP " + r.getResponseCode()); }
+  if (!j.ok) throw new Error("the mailer said: " + (j.error || "HTTP " + r.getResponseCode()));
+  return j;
+}
+function down_(why) { var e = new Error(why); e.down = true; return e; }   // trouble with the mailer itself, not with one email
+/* Run from the editor: pairs with the mailer the first time. Sends nothing. */
+function mailerCheck() { console.log("Mailer ready. Emails left today: " + mailer_({ hello: true }).left); }
 
 function maskMail_(a) { return String(a).replace(/^(.)[^@]*/, "$1***"); }
-function queueMail_(state, to, m, nowMs) { state.queue.push({ to: to, s: m.subject, t: m.text, h: m.html, at: nowMs, n: 0 }); }
+function queueMail_(state, to, m, nowMs) { state.queue.push({ id: Utilities.getUuid(), to: to, s: m.subject, t: m.text, h: m.html, at: nowMs, n: 0 }); }
 
 /* The addresses already confirmed, from the sender's own record: used when the
    requests can't be read, so one brief error never costs the day's emails. */
@@ -242,16 +257,18 @@ function flushMail_(state, log, dry, nowMs) {
   if (!state.queue.length) return;
   if (dry) { state.queue.forEach(function (q) { log.push("  -> email " + maskMail_(q.to) + ": " + q.s); }); return; }
   saveState_(state, dry);          // on record first: whatever isn't sent now is retried
-  var left = [], all = state.queue.slice();
+  var left = [], all = state.queue.slice(), began = Date.now();
   try {
   while (all.length) {
-    var q = all.shift();
+    if (Date.now() - began > MAIL_RUN_MS) { log.push("  " + all.length + " more emails go on the next run"); break; }
+    var q = all.shift(), down = false;
     try {
-      MailApp.sendEmail({ to: q.to, subject: q.s, body: q.t, htmlBody: q.h, name: "Team Leaves" });
+      mailer_({ id: q.id || (q.id = Utilities.getUuid()), to: q.to, subject: q.s, text: q.t, html: q.h });
       log.push("  -> email " + maskMail_(q.to) + ": " + q.s);
-    } catch (e) { q.n++; left.push(q); log.push("  email to " + maskMail_(q.to) + " failed (try " + q.n + "), will retry: " + e); }
+    } catch (e) { q.n++; left.push(q); down = !!e.down; log.push("  email to " + maskMail_(q.to) + " failed (try " + q.n + "), will retry: " + String(e).split(q.to).join(maskMail_(q.to))); }
     state.queue = left.concat(all);
     saveState_(state, dry);        // never the same email twice
+    if (down) break;               // the others would fail too: all of them next run
   }
   } finally { state.queue = left.concat(all); }
 }
@@ -370,8 +387,6 @@ function runAlerts_(opts) {
       });
     }
 
-    try { flushMail_(state, log, dry, nowMs); } catch (e) { log.push("Email sending stopped: " + e); }
-
     // 3. Test alerts asked for in the app within the last hour (older requests are ignored)
     try {
       var since = new Date((opts.nowMs || Date.now()) - 3600000).toISOString();
@@ -383,6 +398,9 @@ function runAlerts_(opts) {
         }
       });
     } catch (e) { log.push("Test alerts skipped: " + e); }
+
+    // 4. Emails last: whatever the mailer does, every phone alert has gone
+    try { flushMail_(state, log, dry, nowMs); } catch (e) { log.push("Email sending stopped: " + e); }
 
     state.lastRun = new Date().toISOString();
     saveState_(state, dry);

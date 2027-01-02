@@ -80,7 +80,7 @@
   .day{position:relative;aspect-ratio:1/1.12;min-width:0;overflow:hidden;border-radius:12px;display:flex;flex-direction:column;align-items:center;padding-top:5px;gap:3px;background:var(--paper);border:1px solid transparent;transition:transform .1s}
   .day:active{transform:scale(.94)}
   .day.pad{background:transparent;pointer-events:none}
-  .day.weekend{background:#FBF6F1}
+  .day.weekend{background:#F6EBE1}
   .day .n{font-size:13px;font-weight:600;color:var(--ink)}
   .day.past .n{color:var(--ink-3)}
   .day.today{border-color:var(--o-500);background:var(--o-050)}
@@ -372,7 +372,7 @@ let dragging = false;
 const FORMER_CAP = 200;
 /* Bump this together with CACHE in sw.js on every upload — it is the only way
    to tell from a phone which version is actually running. */
-const APP_VERSION = "v44";
+const APP_VERSION = "v45";
 const COLORS = ["#E3530F","#94292E","#B45309","#0F766E","#9A3412","#1D4ED8",
                 "#166534","#BE185D","#6D28D9","#193D6C","#7C2D12","#0E7490"];
 /* Colours saved on people before the move to ICICI Bank colours (v23). Mapped
@@ -392,7 +392,9 @@ function startOfMonth(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
 function addMonths(d,n){ return new Date(d.getFullYear(), d.getMonth()+n, 1); }
 function daysInMonth(d){ return new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(); }
 function todayKey(){ return key(new Date()); }
-function isWeekend(d){ const g = d.getDay(); return g === 0 || g === 6; }
+/* Days off: Sundays and the 2nd and 4th Saturdays. The alert sender has the same rule
+   (isWorkingDay in alerts/apps-script/logic.js): change both together. */
+function isDayOff(d){ const n = Math.ceil(d.getDate() / 7); return d.getDay() === 0 || (d.getDay() === 6 && (n === 2 || n === 4)); }
 function mondayIndex(d){ return (d.getDay()+6)%7; }
 function nextDayKey(k){ const d = parse(k); d.setDate(d.getDate()+1); return key(d); }
 function datesBetween(a,b){
@@ -1749,7 +1751,7 @@ function calendarHTML(){
   for(let d=1; d<=total; d++){
     const date = new Date(y, mo, d), k = key(date);
     const cls = ["day"];
-    if(isWeekend(date)) cls.push("weekend");
+    if(isDayOff(date)) cls.push("weekend");
     if(k === tk) cls.push("today");
     if(k < tk) cls.push("past");
     if(rangeMode && anchorKey && hoverKey && k >= (anchorKey < hoverKey ? anchorKey : hoverKey)
@@ -1774,7 +1776,7 @@ function calendarHTML(){
     ? `<span><i style="background:var(--o-500)"></i>${esc((member(solo)||{name:"?"}).name.split(" ")[0])} on leave</span>`
     : `<span><i style="background:var(--o-500)"></i>Initials = who's out</span>`
       + (meId ? `<span><i style="background:var(--maroon)"></i>Bar = your own leave</span>` : "")) 
-    + `<span>Press and hold a date to see who's out</span></div>`;
+    + `<span><i style="background:#EBDACB"></i>Shaded = day off</span><span>Press and hold a date to see who's out</span></div>`;
   return h;
 }
 
@@ -1894,9 +1896,9 @@ function plannerHTML(id, people){
   return `<div class="gh"><b>${a.getDate()} ${MON[a.getMonth()]} – ${b.getDate()} ${MON[b.getMonth()]}</b>
       <span class="nav">${arrow(-1, "Previous two weeks", from === tk)}${arrow(1, "Next two weeks", !later)}</span></div>
     <table class="gr"><thead><tr><th scope="col"><span class="vh">Name</span></th>${ds.map(x => { const d = parse(x);
-      return `<th scope="col" class="${x === tk ? "t" : isWeekend(d) ? "we" : ""}"><i>${DOW[mondayIndex(d)]}</i>${d.getDate()}</th>`; }).join("")}</tr></thead>
+      return `<th scope="col" class="${x === tk ? "t" : isDayOff(d) ? "we" : ""}"><i>${DOW[mondayIndex(d)]}</i>${d.getDate()}</th>`; }).join("")}</tr></thead>
     ${people.map(m => { const on = daysOf(m.id);
-      return `<tbody><tr><th scope="row"${/\S{10}/.test(nm(m)) ? ` class="ln"` : ""}>${esc(nm(m))}${teamDoc.leadId === m.id ? " ★" : ""}</th>${ds.map((x, i) => `<td${isWeekend(parse(x)) ? ` class="we"` : ""}>${
+      return `<tbody><tr><th scope="row"${/\S{10}/.test(nm(m)) ? ` class="ln"` : ""}>${esc(nm(m))}${teamDoc.leadId === m.id ? " ★" : ""}</th>${ds.map((x, i) => `<td${isDayOff(parse(x)) ? ` class="we"` : ""}>${
         on[x] ? `<i class="${on[addDays(x, -1)] ? "" : "s"}${on[addDays(x, 1)] ? "" : " e"}">${parse(x).getDate()}</i>` : ""}</td>`).join("")}</tr>
         <tr class="sub"><td colspan="15">${m.id === meId ? "You · " : ""}${shortRuns(m.id) || "No leaves coming up"}</td></tr></tbody>`; }).join("")}</table>`;
 }
