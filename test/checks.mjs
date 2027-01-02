@@ -285,4 +285,8 @@ ok(new RegExp('class="ver">'+APP_VERSION).test(noTeamHTML()),"team list shows th
     const two=shortNames([{name:"Vikram"},{name:"Vikram Shah"},{name:"Asha Rao"}]); ok(two({name:"Vikram Shah"})==="Vikram S" && two({name:"Asha Rao"})==="Asha","two people with the same first name stay apart");
     listBy="name"; h=bigListHTML(); ok(teamDoc.members.every(m=>h.includes(m.name)) && /None coming up/.test(h) && /Today<\/b>/.test(h),"A–Z: everyone, with all their dates"); leaves=L; }
   listQ='<img src=x>'; ok(!/<img/.test(bigPeopleHTML()) && /No one called/.test(bigListHTML()),"a search with no match says so, as text"); listQ="";
-  teamDoc={name:"Small",leadId:"a",members:teamDoc.members.slice(0,5)}; ok(!/id="pq"/.test(peopleHTML()) && /Whole team/.test(chipsHTML()),"a small team keeps its plain list"); view="calendar"; }
+  teamDoc={name:"Small",leadId:"k",members:teamDoc.members.slice(0,5)}; listQ="left over"; listBy="name";
+  { const h=peopleHTML(); ok(!/id="pq"/.test(h) && /class="gr"/.test(h) && (h.match(/class="sub"/g)||[]).length===5,"a small team opens straight on the two-week planner, everyone in it");
+    ok(/<th scope="row"[^>]*>Tara ★/.test(h) && h.indexOf("Tara ★")<h.indexOf("Asha"),"…with its lead first"); ok((view="people",chipsHTML()==="") && (view="calendar",/Whole team/.test(chipsHTML())),"the row of names is for the calendar only"); }
+  teamDoc={name:"Big, no leads",leadId:"zz",members:Array.from({length:9},(_,i)=>({id:"n"+i,name:"Person "+i}))}; listQ=""; ok(/id="pq"/.test(peopleHTML()) && /class="gr"/.test(peopleHTML()) && !/data-act="listby"/.test(peopleHTML()),"a big team with no leads inside: search and one planner");
+  listBy="lead"; view="calendar"; }

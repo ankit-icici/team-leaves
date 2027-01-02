@@ -2,7 +2,7 @@
 
 Everything a new Claude session needs to carry on with no explanation. Read `CLAUDE.md`
 first, then this file, then `DECISIONS.md`. Last brought up to date: January 2, 2027,
-for app version **v43**.
+for app version **v44**.
 
 ---
 
@@ -141,7 +141,7 @@ The app hides other teams; it doesn't lock them. Don't add sign-in, team codes,
 passwords or per-team links unless Ankit asks. If a request would need real enforcement,
 say so once and let him decide.
 
-## 6. What the app does today (v43)
+## 6. What the app does today (v44)
 
 **Getting in**
 - One link for everyone. First open shows "Which team are you in?" with every team;
@@ -160,12 +160,13 @@ say so once and let him decide.
   first-run team list at that moment, it opens that team straight away (v22).
 - Team chips at the top switch between the teams joined on this phone.
 
-**The list (v43)**
-- Teams under 8 people keep the plain list with the row of names on top.
-- From 8 people up (`BIG`): a search box that stays pinned while scrolling (any part of a
-  name, words in any order), then **By team lead** (first, and the default) or **A–Z**;
-  the choice is remembered on the phone (`tl:listBy`). Someone picked in the calendar is
-  already searched when List is opened.
+**The list (v44)**
+- Every team opens on a two-week planner (`plannerHTML()`), its lead first, then A–Z.
+- From 8 people up (`BIG`) there's also a search box that stays pinned while scrolling
+  (any part of a name, words in any order). If the team has leads inside it, it shows
+  **By team lead** (first, and the default) or **A–Z**; the choice is remembered on the
+  phone (`tl:listBy`). Someone picked in the calendar is already searched when List is
+  opened. The row of names is on the Calendar only.
 - **By team lead**: one card per lead; tapping it opens a two-week planner
   (`plannerHTML()`) from today, with arrows for the next two weeks (off when nobody has
   later leave). Every orange box carries its own date, the date row stays pinned, and all
@@ -201,8 +202,8 @@ say so once and let him decide.
 **Seeing who's out**
 - Header: "N people out today" with first names, or "Everyone's in today."
 - Person chips filter the calendar to one person.
-- List tab: each person's upcoming leaves as text rows with weekdays
-  ("Thu 20 – Fri 21 Aug"), a TODAY badge, no day counts, no mini-calendar.
+- List tab: a two-week planner of the team, with every upcoming leave date under each
+  name (see "The list").
 - Status line at the bottom: Synced / Saving… / Offline (with the count waiting) /
   Reconnecting / errors. Team and year listeners include metadata changes, so "Saving…"
   clears and there is no false "Reconnecting" after opening (v23, v24).
@@ -561,6 +562,7 @@ Things to know rather than fix:
 
 | Date | Version | What changed |
 |---|---|---|
+| Jan 2, 2027 | v44 | The two-week planner is the List in every team, not only the big one |
 | Jan 2, 2027 | v43 | List in big teams: By team lead first, as a two-week planner with the date inside every orange box; A–Z and search as a table of names and all their dates. Dates show as soon as a lead's card, A–Z or a search is open |
 | Jan 2, 2027 | v42 | Alerts by email for team leads, on trial (only phones that opened the link with `#email`). Sender: confirmed addresses only, one email per lead per run, queued and retried. List in teams of 8 or more: pinned search, short rows, A–Z or by team lead |
 | Dec 27, 2026 | v41 | The Firebase files are now really saved on the phone, so the app opens without signal. Before, each save failed silently (copied after the page had already read the file), so it opened offline only while the browser happened to keep its own copy; otherwise it stopped at "Starting up…" |

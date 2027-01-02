@@ -109,15 +109,6 @@
   .p-top .av{width:34px;height:34px;font-size:12.5px}
   .p-name{font-weight:700;font-size:15px;letter-spacing:-.2px}
   .p-sub{font-size:12px;color:var(--ink-3);font-weight:600;margin-top:1px}
-  .p-count{margin-left:auto;text-align:right;font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.6px;text-transform:uppercase}
-  .p-count b{display:block;font-size:19px;letter-spacing:-.4px;color:var(--ink)}
-  .llist{list-style:none;margin:11px 0 0;padding:0}
-  .llist li{display:flex;align-items:baseline;gap:10px;padding:9px 0;font-size:14.5px;border-top:1px dashed var(--line)}
-  .llist li:first-child{border-top:1px solid var(--line)}
-  .llist .ld{font-weight:650;color:var(--ink)}
-  .llist .lt{margin-left:auto;font-size:10.5px;font-weight:750;letter-spacing:.5px;text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
-  .llist .lt.hi{color:var(--o-700)}
-  .llist .lt + .lt{margin-left:8px}
   .none{font-size:13.5px;color:var(--ink-3);font-style:italic;margin-top:9px}
 
   .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -381,7 +372,7 @@ let dragging = false;
 const FORMER_CAP = 200;
 /* Bump this together with CACHE in sw.js on every upload — it is the only way
    to tell from a phone which version is actually running. */
-const APP_VERSION = "v43";
+const APP_VERSION = "v44";
 const COLORS = ["#E3530F","#94292E","#B45309","#0F766E","#9A3412","#1D4ED8",
                 "#166534","#BE185D","#6D28D9","#193D6C","#7C2D12","#0E7490"];
 /* Colours saved on people before the move to ICICI Bank colours (v23). Mapped
@@ -1723,7 +1714,7 @@ function segHTML(){
 }
 
 function chipsHTML(){
-  if(view === "people" && bigTeam()) return "";     // the list has its own search
+  if(view === "people") return "";     // the list shows everyone, and has its own search in a big team
   let h = `<div class="chips"><button class="chip only-text" data-act="filter" data-id="all" aria-pressed="${filter==="all"}">Whole team</button>`;
   for(const m of roster())
     h += `<button class="chip" data-act="filter" data-id="${m.id}" aria-pressed="${filter===m.id}">${avatar(m)}${esc(m.name.split(" ")[0])}</button>`;
@@ -1815,10 +1806,10 @@ function upcomingList(id){
   });
 }
 
-/* ── The list in a big team (v42, January 2, 2027) ──────────────
-   From BIG people up: a search box that stays in view, then by team lead (a two-week
-   planner for each lead's team) or A–Z (a table of names and dates). Smaller teams
-   keep the plain list below. */
+/* ── The list (v44, January 2, 2027) ──────────────
+   Every team is a two-week planner. From BIG people up there's also a search box that
+   stays in view, and when the team has leads inside it: by team lead (a planner for
+   each) or A–Z (a table of names and dates). */
 const BIG = 8;
 let listQ = "", listBy = lsGet("listBy") === "name" ? "name" : "lead";
 const openLeads = new Set();
@@ -1905,19 +1896,19 @@ function plannerHTML(id, people){
     <table class="gr"><thead><tr><th scope="col"><span class="vh">Name</span></th>${ds.map(x => { const d = parse(x);
       return `<th scope="col" class="${x === tk ? "t" : isWeekend(d) ? "we" : ""}"><i>${DOW[mondayIndex(d)]}</i>${d.getDate()}</th>`; }).join("")}</tr></thead>
     ${people.map(m => { const on = daysOf(m.id);
-      return `<tbody><tr><th scope="row"${/\S{10}/.test(nm(m)) ? ` class="ln"` : ""}>${esc(nm(m))}</th>${ds.map((x, i) => `<td${isWeekend(parse(x)) ? ` class="we"` : ""}>${
+      return `<tbody><tr><th scope="row"${/\S{10}/.test(nm(m)) ? ` class="ln"` : ""}>${esc(nm(m))}${teamDoc.leadId === m.id ? " ★" : ""}</th>${ds.map((x, i) => `<td${isWeekend(parse(x)) ? ` class="we"` : ""}>${
         on[x] ? `<i class="${on[addDays(x, -1)] ? "" : "s"}${on[addDays(x, 1)] ? "" : " e"}">${parse(x).getDate()}</i>` : ""}</td>`).join("")}</tr>
-        <tr class="sub"><td colspan="15">${shortRuns(m.id) || "No leaves coming up"}</td></tr></tbody>`; }).join("")}</table>`;
+        <tr class="sub"><td colspan="15">${m.id === meId ? "You · " : ""}${shortRuns(m.id) || "No leaves coming up"}</td></tr></tbody>`; }).join("")}</table>`;
 }
 function bigListHTML(){
-  const { groups, rest } = leadGroups(), q = listQ.trim();
+  const { groups, rest } = leadGroups(), q = bigTeam() ? listQ.trim() : "", byLead = bigTeam() && groups.length > 1;
   if(q){
     const hit = findPeople(q);
     const under = id => groups.filter(g => g.lead.id !== id && g.people.some(m => m.id === id)).map(g => g.lead.name.split(" ")[0]+"'s team").join(", ");
     if(!hit.length) return `<div class="card"><div class="none" style="padding:18px 16px;margin:0">No one called “${esc(q)}” in ${esc(teamDoc.name)}.</div></div>`;
     return `<div class="card all">${datesTableHTML(hit, under)}</div>`;
   }
-  if(listBy === "lead" && groups.length > 1){
+  if(byLead && listBy === "lead"){
     const sec = (id, title, people, av) => {
       const out = people.filter(m => daysOf(m.id)[todayKey()]), open = openLeads.has(id);
       const who = !out.length ? "Everyone's in today" : out.length <= 2 ? out.map(m => m.name.split(" ")[0]).join(" and ")+" on leave today" : out.length+" on leave today";
@@ -1928,7 +1919,8 @@ function bigListHTML(){
     return groups.map(g => sec(g.lead.id, g.lead.name+"'s team", g.people, avatar(g.lead))).join("")
       + (rest.length ? sec("rest", "Everyone else", rest, `<span class="av" style="background:var(--ink-3)">${rest.length}</span>`) : "");
   }
-  return `<div class="card all">${datesTableHTML(roster().slice().sort((a, b) => a.name.localeCompare(b.name)))}</div>`;
+  const all = roster().slice().sort((a, b) => a.name.localeCompare(b.name)), boss = m => m.id === teamDoc.leadId ? 0 : 1;
+  return `<div class="card all">${byLead ? datesTableHTML(all) : plannerHTML("team", all.sort((a, b) => boss(a) - boss(b)))}</div>`;
 }
 function bigPeopleHTML(){
   const byLead = leadGroups().groups.length > 1;
@@ -1948,7 +1940,7 @@ function setListQ(q){
   if(c) c.textContent = n < 0 ? "" : n === 1 ? "1 person found" : n + " people found";
 }
 function pinBelowSearch(){
-  const f = document.querySelector(".finder"); if(f) f.parentElement.style.setProperty("--fh", (f.offsetHeight - 1)+"px");
+  const f = document.querySelector(".finder"); $body.style.setProperty("--fh", f ? (f.offsetHeight - 1)+"px" : "0px");
 }
 function redrawList(){
   const l = document.getElementById("plist"); if(l) l.innerHTML = bigListHTML();
@@ -1959,27 +1951,7 @@ function redrawList(){
 
 function peopleHTML(){
   if(bigTeam()) return bigPeopleHTML();
-  const list = filter === "all" ? roster() : roster().filter(m => m.id === filter);
-  let h = `<div class="card">`;
-  for(const m of list){
-    const rows = upcomingList(m.id);
-    const t = daysOf(m.id)[todayKey()];
-    h += `<div class="person"><div class="p-top">${avatar(m)}
-      <div><div class="p-name">${esc(m.name)}${m.id===meId ? " · you" : ""}${teamDoc.leadId===m.id ? " ★" : ""}</div>
-      <div class="p-sub">${t ? "On leave today" : "In today"}</div></div>
-      <div class="p-count"><b>${rows.length}</b>upcoming</div></div>`;
-    if(rows.length){
-      h += `<ul class="llist">`;
-      for(const r of rows)
-        h += `<li><span class="ld">${esc(r.label)}</span>${
-          r.today ? `<span class="lt hi">Today</span>` : ""}</li>`;
-      h += `</ul>`;
-    } else {
-      h += `<div class="none">No leaves coming up</div>`;
-    }
-    h += `</div>`;
-  }
-  return h+`</div><div class="legend"><span>Upcoming leaves only. Switch to Calendar for a month at a glance.</span></div>`;
+  return `<div id="plist" class="solo">${bigListHTML()}</div><div class="legend"><span>Upcoming leaves only.</span></div>`;
 }
 
 function mismatchHTML(){
